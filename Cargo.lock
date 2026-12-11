@@ -147,6 +147,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dp-model"
+version = "0.1.0"
+dependencies = [
+ "dp-proto",
+ "proptest",
+ "tempfile",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "dp-proto"
 version = "0.1.0"
 dependencies = [
