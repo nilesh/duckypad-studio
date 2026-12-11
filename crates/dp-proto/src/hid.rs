@@ -8,7 +8,8 @@
 use std::ffi::CString;
 use std::time::Duration;
 
-use hidapi::{HidApi, HidDevice};
+pub use hidapi::HidApi;
+use hidapi::HidDevice;
 
 use crate::packet::{PACKET_LEN, Packet};
 use crate::transport::{Transport, TransportError};

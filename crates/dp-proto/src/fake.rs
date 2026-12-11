@@ -81,6 +81,8 @@ pub struct FakeState {
     pub disconnect_after: Option<u32>,
     /// Set by an unplug or reset. Every call fails until [`FakeDuckyPad::reconnect`].
     pub disconnected: bool,
+    /// Physically unplugged: not listed by connectors until cleared.
+    pub unplugged: bool,
     /// Number of software resets seen.
     pub resets: u32,
     /// Every command ID received, in order.
@@ -128,6 +130,7 @@ impl FakeDuckyPad {
             busy_for: 0,
             disconnect_after: None,
             disconnected: false,
+            unplugged: false,
             resets: 0,
             log: Vec::new(),
             open: None,
@@ -152,18 +155,44 @@ impl FakeDuckyPad {
         lock(&self.inner)
     }
 
+    /// True if a connector would list this device now.
+    pub fn is_present(&self) -> bool {
+        !lock(&self.inner).unplugged
+    }
+
+    /// Simulates pulling the cable.
+    pub fn unplug(&self) {
+        let mut s = lock(&self.inner);
+        s.unplugged = true;
+        s.disconnected = true;
+        s.open = None;
+    }
+
+    /// Simulates plugging the cable back in (the device boots).
+    pub fn plug_in(&self) {
+        lock(&self.inner).unplugged = false;
+        self.reconnect();
+    }
+
+    /// True while the device is rebooting after a reset or unplug and has not
+    /// been opened again.
+    pub fn needs_reconnect(&self) -> bool {
+        lock(&self.inner).disconnected
+    }
+
     /// Simulates the device coming back after an unplug or reset: rescans
     /// profiles and leaves File Access Mode.
     pub fn reconnect(&self) {
         let mut s = lock(&self.inner);
         s.disconnected = false;
+        // Like the firmware, the SD walk restarts only after a reboot.
         boot(&mut s);
         lock(&self.replies).clear();
     }
 
     fn handle(&self, packet: &Packet) -> Result<(), TransportError> {
         let mut s = lock(&self.inner);
-        if s.disconnected {
+        if s.disconnected || s.unplugged {
             return Err(TransportError::Disconnected);
         }
         if let Some(n) = s.disconnect_after {
@@ -200,7 +229,8 @@ impl Transport for FakeDuckyPad {
         if let Some(p) = lock(&self.replies).pop_front() {
             return Ok(p);
         }
-        if lock(&self.inner).disconnected {
+        let s = lock(&self.inner);
+        if s.disconnected || s.unplugged {
             return Err(TransportError::Disconnected);
         }
         Err(TransportError::Timeout(timeout))

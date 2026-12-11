@@ -122,6 +122,17 @@ impl Request {
         )
     }
 
+    /// True if byte 2 of the reply is a status code. It is not for read-file
+    /// (chunk length), open-for-reading (FatFs result) and SD dump (step data),
+    /// so a BUSY reply cannot be told apart there; callers make sure the device
+    /// is idle before starting file access (`dp-device`).
+    pub fn reply_has_status(&self) -> bool {
+        !matches!(
+            self.command_id(),
+            CommandId::ReadFile | CommandId::OpenFileForReading | CommandId::DumpSd
+        )
+    }
+
     /// True for commands that change data on the SD card.
     pub fn writes_card(&self) -> bool {
         matches!(
@@ -301,5 +312,8 @@ mod tests {
         assert!(!Request::GetInfo.ignores_busy());
         assert!(Request::DeleteDir(SdPath::new("/x").unwrap()).writes_card());
         assert!(!Request::ReadFileChunk.writes_card());
+        assert!(!Request::ReadFileChunk.reply_has_status());
+        assert!(!Request::DumpSd.reply_has_status());
+        assert!(Request::CloseFile.reply_has_status());
     }
 }
