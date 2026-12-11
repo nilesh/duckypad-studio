@@ -164,6 +164,7 @@ impl Session {
     pub fn refresh_info(&mut self) -> Result<&DeviceInfo, DeviceError> {
         let reply = self.request_ok(&Request::GetInfo)?;
         self.info = reply.device_info()?;
+        self.read_only = !SUPPORTED_FIRMWARE.contains(&self.info.firmware);
         Ok(&self.info)
     }
 
