@@ -83,6 +83,14 @@ impl HidTransport {
     }
 }
 
+impl HidTransport {
+    /// macOS only: whether hidapi opened the device in exclusive (seize) mode.
+    #[cfg(target_os = "macos")]
+    pub fn is_open_exclusive(&self) -> Result<bool, TransportError> {
+        self.device.is_open_exclusive().map_err(io)
+    }
+}
+
 impl Transport for HidTransport {
     fn write(&mut self, packet: &Packet) -> Result<(), TransportError> {
         let n = self.device.write(packet.as_bytes()).map_err(io)?;

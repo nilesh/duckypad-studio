@@ -12,7 +12,13 @@ use dp_proto::{Request, Status};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut api = new_api()?;
     #[cfg(target_os = "macos")]
-    println!("open exclusive: {}", api.get_open_exclusive());
+    {
+        // `--exclusive` repeats the test the way the official tools open devices.
+        if std::env::args().any(|a| a == "--exclusive") {
+            api.set_open_exclusive(true);
+        }
+        println!("open exclusive: {}", api.get_open_exclusive());
+    }
 
     for d in api.device_list().filter(|d| d.vendor_id() == dp_proto::VID) {
         println!(
@@ -37,6 +43,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 continue;
             }
         };
+        #[cfg(target_os = "macos")]
+        println!("opened; exclusive={:?}", t.is_open_exclusive());
         match transact(&mut t, &Request::GetInfo, DEFAULT_REPLY_TIMEOUT) {
             Ok(r) if r.status() == Status::Ok => {
                 let i = r.device_info()?;
