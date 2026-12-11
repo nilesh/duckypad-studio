@@ -1,0 +1,959 @@
+[
+ {
+  "name": "sample_scripts/flap.txt",
+  "mode": "file",
+  "source": "DEFINE OLED_WIDTH 128\nDEFINE OLED_HEIGHT 128\nDEFINE SCALE_FACTOR 10\nDEFINE GRAVITY 2\nDEFINE JUMP_STRENGTH -20\nDEFINE FRAME_DURATION 25\n\n// ------ bird ------\nDEFINE BIRD_START_X 20\nDEFINE BIRD_START_Y 60\nDEFINE BIRD_RADIUS 3\nVAR bird_velocity_y = 0 \nVAR bird_y_scaled = BIRD_START_Y * SCALE_FACTOR\n\n// ------- walls -------\nDEFINE WALL_THICKNESS_PIXELS 6\nDEFINE WALL_START_POS_X 150\nDEFINE DEFAULT_WALL_SPACING 40\nDEFINE WALL_RESET_THRESHOLD_SCALED (-1 * WALL_THICKNESS_PIXELS * SCALE_FACTOR)\nDEFINE DEFAULT_WALL_GAP_SIZE 40\nDEFINE DEFAULT_WALL_Y (OLED_HEIGHT/2) // does this work yes it does! i was testing if inline comments work in DEFINE btw\n\nDEFINE WALL_GAP_SIZE_MIN 38\nDEFINE WALL_GAP_SIZE_MAX 53\nDEFINE WALL_GAP_Y_LOWER_POS_MIN (WALL_GAP_SIZE_MAX+5)\nDEFINE WALL_GAP_Y_LOWER_POS_MAX (OLED_HEIGHT-10)\n\nDEFINE WALL_OBJ_SIZE 6\nDEFINE WALL_OBJ_OFFSET_X_POS_SCALED 0\nDEFINE WALL_OBJ_OFFSET_GAP_Y_POS 2\nDEFINE WALL_OBJ_OFFSET_GAP_SIZE 4\n\nDEFINE WALL_1_OBJ_ADDR 0xF400\nDEFINE WALL_2_OBJ_ADDR (WALL_1_OBJ_ADDR + WALL_OBJ_SIZE)\nDEFINE WALL_3_OBJ_ADDR (WALL_2_OBJ_ADDR + WALL_OBJ_SIZE)\nDEFINE WALL_4_OBJ_ADDR (WALL_3_OBJ_ADDR + WALL_OBJ_SIZE)\n\nVAR wall_scroll_speed_scaled = 15\nVAR score = 0\n\nFUN wall_init()\n    POKE16(WALL_1_OBJ_ADDR+WALL_OBJ_OFFSET_X_POS_SCALED, WALL_START_POS_X*SCALE_FACTOR+DEFAULT_WALL_SPACING*SCALE_FACTOR*0)\n    POKE16(WALL_1_OBJ_ADDR+WALL_OBJ_OFFSET_GAP_Y_POS, DEFAULT_WALL_Y)\n    POKE16(WALL_1_OBJ_ADDR+WALL_OBJ_OFFSET_GAP_SIZE, DEFAULT_WALL_GAP_SIZE)\n\n    POKE16(WALL_2_OBJ_ADDR+WALL_OBJ_OFFSET_X_POS_SCALED, WALL_START_POS_X*SCALE_FACTOR+DEFAULT_WALL_SPACING*SCALE_FACTOR*1)\n    POKE16(WALL_2_OBJ_ADDR+WALL_OBJ_OFFSET_GAP_Y_POS, DEFAULT_WALL_Y)\n    POKE16(WALL_2_OBJ_ADDR+WALL_OBJ_OFFSET_GAP_SIZE, DEFAULT_WALL_GAP_SIZE)\n\n    POKE16(WALL_3_OBJ_ADDR+WALL_OBJ_OFFSET_X_POS_SCALED, WALL_START_POS_X*SCALE_FACTOR+DEFAULT_WALL_SPACING*SCALE_FACTOR*2)\n    POKE16(WALL_3_OBJ_ADDR+WALL_OBJ_OFFSET_GAP_Y_POS, DEFAULT_WALL_Y)\n    POKE16(WALL_3_OBJ_ADDR+WALL_OBJ_OFFSET_GAP_SIZE, DEFAULT_WALL_GAP_SIZE)\n\n    POKE16(WALL_4_OBJ_ADDR+WALL_OBJ_OFFSET_X_POS_SCALED, WALL_START_POS_X*SCALE_FACTOR+DEFAULT_WALL_SPACING*SCALE_FACTOR*3)\n    POKE16(WALL_4_OBJ_ADDR+WALL_OBJ_OFFSET_GAP_Y_POS, DEFAULT_WALL_Y)\n    POKE16(WALL_4_OBJ_ADDR+WALL_OBJ_OFFSET_GAP_SIZE, DEFAULT_WALL_GAP_SIZE)\nEND_FUN\n\nFUN draw_wall(wall_obj_addr)\n    VAR left_edge_pos = PEEK16(wall_obj_addr+WALL_OBJ_OFFSET_X_POS_SCALED) / SCALE_FACTOR\n    VAR wall_gap_y_lower = PEEK16(wall_obj_addr+WALL_OBJ_OFFSET_GAP_Y_POS)\n    VAR wall_gap_size = PEEK16(wall_obj_addr+WALL_OBJ_OFFSET_GAP_SIZE)\n    VAR right_edge_pos = left_edge_pos + WALL_THICKNESS_PIXELS\n    \n    // Bounds checking to prevent drawing off-screen (which might wrap or error)\n    IF left_edge_pos >= 0\n        PASS\n    ELSE IF left_edge_pos >= -WALL_THICKNESS_PIXELS\n        left_edge_pos = 0\n    ELSE\n        RETURN\n    END_IF\n    \n    IF right_edge_pos < OLED_WIDTH\n        PASS\n    ELSE IF right_edge_pos < OLED_WIDTH + WALL_THICKNESS_PIXELS\n        right_edge_pos = OLED_WIDTH-1\n    ELSE\n        RETURN\n    END_IF\n    \n    OLED_RECT left_edge_pos OLED_HEIGHT right_edge_pos wall_gap_y_lower 1\n    OLED_RECT left_edge_pos wall_gap_y_lower-wall_gap_size right_edge_pos 0 1\nEND_FUN\n\nFUN move_wall(wall_obj_addr)\n    VAR wall_x_scaled = PEEK16(wall_obj_addr+WALL_OBJ_OFFSET_X_POS_SCALED)\n    wall_x_scaled -= wall_scroll_speed_scaled\n    IF wall_x_scaled <= WALL_RESET_THRESHOLD_SCALED\n        POKE16(wall_obj_addr+WALL_OBJ_OFFSET_GAP_Y_POS, RANDINT(WALL_GAP_Y_LOWER_POS_MIN, WALL_GAP_Y_LOWER_POS_MAX))\n        POKE16(wall_obj_addr+WALL_OBJ_OFFSET_GAP_SIZE, RANDINT(WALL_GAP_SIZE_MIN, WALL_GAP_SIZE_MAX))\n        wall_x_scaled = WALL_START_POS_X * SCALE_FACTOR\n        score += 1\n        IF score % 4 == 0\n            wall_scroll_speed_scaled += 1\n        END_IF\n    END_IF\n    POKE16(wall_obj_addr+WALL_OBJ_OFFSET_X_POS_SCALED, wall_x_scaled)\nEND_FUN\n\nFUN wall_update()\n    move_wall(WALL_1_OBJ_ADDR)\n    move_wall(WALL_2_OBJ_ADDR)\n    move_wall(WALL_3_OBJ_ADDR)\n    move_wall(WALL_4_OBJ_ADDR)\n\n    draw_wall(WALL_1_OBJ_ADDR)\n    draw_wall(WALL_2_OBJ_ADDR)\n    draw_wall(WALL_3_OBJ_ADDR)\n    draw_wall(WALL_4_OBJ_ADDR)\nEND_FUN\n\nFUN game_over()\n    VAR i = 0\n    WHILE i < 3\n        SWC_FILL 64 64 64\n        DELAY 250\n        SWC_FILL 0 0 0\n        DELAY 250\n        i += 1\n    END_WHILE\n    SWC_FILL 64 0 0\n    OLED_CLEAR\n    OLED_CURSOR 0 40\n    OLED_CPRINT Game Over!\n    OLED_CURSOR 0 60\n    OLED_CPRINT Score: $score\n    OLED_CURSOR 0 80\n    OLED_CPRINT Press any key\n    OLED_UPDATE\n    _BLOCKING_READKEY\n    SWC_RESET 99\n    HALT\nEND_FUN\n\nFUN check_wall_collision(wall_obj_addr)\n    VAR wall_left_x = PEEK16(wall_obj_addr+WALL_OBJ_OFFSET_X_POS_SCALED) / SCALE_FACTOR\n    VAR wall_right_x = wall_left_x + WALL_THICKNESS_PIXELS\n\n    // Check 1: Is the bird's X (pixel origin) inside the wall's X range?\n    IF (BIRD_START_X >= wall_left_x) && (BIRD_START_X <= wall_right_x)\n        VAR gap_floor_y = PEEK16(wall_obj_addr+WALL_OBJ_OFFSET_GAP_Y_POS)\n        VAR gap_size = PEEK16(wall_obj_addr+WALL_OBJ_OFFSET_GAP_SIZE)\n        VAR gap_ceiling_y = gap_floor_y - gap_size\n        VAR bird_pixel_y = bird_y_scaled / SCALE_FACTOR\n\n        // Check 2: Is the bird's Y (pixel origin) hitting the solid parts?\n        // Hit bottom pipe OR Hit top pipe\n        IF (bird_pixel_y >= gap_floor_y) || (bird_pixel_y <= gap_ceiling_y)\n            game_over()\n        END_IF\n    END_IF\nEND_FUN\n\nFUN bird_update()\n    bird_velocity_y += GRAVITY\n    bird_y_scaled += bird_velocity_y\n    VAR bird_draw_y = bird_y_scaled / SCALE_FACTOR\n    OLED_CIRCLE BIRD_START_X bird_draw_y BIRD_RADIUS 1\n\n    // collision detection, floor and ceiling\n    IF (bird_draw_y <= (BIRD_RADIUS*2)) || (bird_draw_y >= OLED_HEIGHT)\n        game_over()\n    END_IF\n\n    check_wall_collision(WALL_1_OBJ_ADDR)\n    check_wall_collision(WALL_2_OBJ_ADDR)\n    check_wall_collision(WALL_3_OBJ_ADDR)\n    check_wall_collision(WALL_4_OBJ_ADDR)\n\nEND_FUN\n\nwall_init()\n\nWHILE 1\n    VAR frame_start = _TIME_MS\n    OLED_CLEAR\n\n    // Input handling\n    VAR key = _READKEY\n    IF key > 0\n        bird_velocity_y = JUMP_STRENGTH\n    END_IF\n    \n    OLED_LINE 0 0 127 0\n    OLED_LINE 0 127 127 127\n\n    bird_update()\n\n    wall_update()\n    OLED_CURSOR 110 5\n    OLED_PRINT $score\n    OLED_UPDATE\n    VAR next_frame = frame_start + FRAME_DURATION\n    WHILE _TIME_MS < next_frame\n        PASS\n    END_WHILE\nEND_WHILE\n",
+  "ok": "ff02000c0400f00158020404f0130f0418f00c0414f0097a000e000d0678000218fe0408f04d021cfe040cf00c020cf024063a0013143e0400f0000c137f0c0c4f137f137f137f0c4f09d4020e09d2010e1305136e4a0130030c4b4c13190208f0260410f0000210f00218fe220674000007650000071a00000b0001dc050100f41e13400102f41e13280104f41e016c070106f41e13400108f41e1328010af41e01fc08010cf41e1340010ef41e13280110f41e018c0a0112f41e13400114f41e13280116f41e0c0a000000080400130a0c030400261a2905fcff1302030400261a05f0ff1304030400261a05f4ff130603fcff2605f8ff0c03fcff2506040100071c010013063e03fcff250616010c05fcff071b01000c0a01000000138003f8ff22062a010007420100138603f8ff22063c01137f05f8ff074101000c0a010000000d03f0ff03f8ff138003fcff500d0c03f8ff03f4ff03f0ff2703fcff500c0a0100000801000c030400261a05fcff0218f003fcff2705fcff130a13060d3e282803fcff2306c4011376133a101302030400261e13351326101304030400261e01dc0505fcff0d0214f0260414f00c13040214f02a2006c3010d0218f0260418f0000003fcff0c030400261e0c0a0100000100f40964010e0106f40964010e010cf40964010e0112f40964010e0100f409cb000e0106f409cb000e010cf409cb000e0112f409cb000e0c0a0000000801000c05fcff00130303fcff22063d021340134013404513fa400c0c0c4513fa400d03fcff2605fcff071702000c0c1340454d13280c4a0135030d4b133c0c4a0140030d4b13500c4a014c030d4b4c0234fe0e1363470b0c0a000000080600130a0c030400261a2905ecff130603ecff260f05e8ff13142303ecff1314253106cf021302030400261a05f4ff1304030400261a0f05f0ff03f4ff2705f8ff130a0204f02905fcff03f8ff03fcff2303f4ff03fcff253206ce02090f020e00000c0a01000008010013020200f0260f0400f00204f0260404f0130a0204f02905fcff0d130303fcff131451138003fcff25130603fcff2332060f03090f020e000100f4096c020e0106f4096c020e010cf4096c020e0112f4096c020e0c0a00001f14f01f0047616d65204f766572210053636f72653a201f14f01f00507265737320616e79206b657900"
+ },
+ {
+  "name": "sample_scripts/pong.txt",
+  "mode": "file",
+  "source": "DEFINE BALL_RADIUS 2\nDEFINE PADDLE_WIDTH 2\nDEFINE PADDLE_HEIGHT 30\nDEFINE PADDLE_MOVEMENT_STEP 6\nDEFINE RE_CW 24\nDEFINE RE_CCW 25\n\nVAR $ball_pos_x = $_RANDOM_INT%100 + 10\nVAR $ball_pos_y = $_RANDOM_INT%100 + 10\nVAR $ball_velocity_x = 4\nVAR $ball_velocity_y = 3\nVAR $paddle_pos = 64\nVAR $active_key = 0\nVAR $score = 0\n\nVAR $paddle_upper_limit = PADDLE_HEIGHT/2\nVAR $paddle_lower_limit = 127-PADDLE_HEIGHT/2\n\nFUNCTION update_paddle_position()\n    IF $active_key == RE_CCW THEN\n        $paddle_pos = $paddle_pos + PADDLE_MOVEMENT_STEP\n        IF $paddle_pos > $paddle_lower_limit THEN\n            $paddle_pos = $paddle_lower_limit\n        END_IF\n    END_IF\n\n    IF $active_key == RE_CW THEN\n        $paddle_pos = $paddle_pos - PADDLE_MOVEMENT_STEP\n        IF $paddle_pos < $paddle_upper_limit THEN\n            $paddle_pos = $paddle_upper_limit\n        END_IF\n    END_IF\nEND_FUNCTION\n\nFUNCTION draw_court()\n    OLED_LINE 0 0 127 0\n    OLED_LINE 0 127 127 127\n    OLED_LINE 127 0 127 127\nEND_FUNCTION\n\nFUNCTION draw_paddle()\n    VAR $paddle_top_y = $paddle_pos - PADDLE_HEIGHT/2\n    VAR $paddle_bottom_y = $paddle_pos + PADDLE_HEIGHT/2\n    OLED_RECT 0 $paddle_top_y PADDLE_WIDTH $paddle_bottom_y 1\nEND_FUNCTION\n\nFUNCTION draw_ball()\n    VAR $drawx = $ball_pos_x\n    VAR $drawy = $ball_pos_y\n\n    IF $drawx >= 127-BALL_RADIUS || $drawx <= BALL_RADIUS THEN\n        RETURN\n    END_IF\n    IF $drawy >= 127-BALL_RADIUS || $drawy <= BALL_RADIUS THEN\n        RETURN\n    END_IF\n\n    OLED_CIRCLE $drawx $drawy BALL_RADIUS 1\nEND_FUNCTION\n\nFUNCTION draw_gameover()\n    SWC_FILL 255 0 0\n    OLED_CLEAR\n    draw_paddle()\n    draw_court()\n    draw_ball()\n    \n    OLED_CURSOR 20 40\n    OLED_PRINT GAME OVER\n    OLED_CURSOR 20 60\n    OLED_PRINT Score: $score\n    //OLED_CURSOR 20 80\n    //OLED_PRINT Anykey to quit\n    OLED_UPDATE\n    \n    BCLR\n    WHILE TRUE\n        IF $_BLOCKING_READKEY <= 20 THEN\n            SWC_RESET 99\n            HALT\n        END_IF\n    END_WHILE\nEND_FUNCTION\n\nFUNCTION speed_up_ball()\n    IF $ball_velocity_x >= 0 THEN\n        $ball_velocity_x = $ball_velocity_x + ($_RANDOM_INT % 2)\n    ELSE IF $ball_velocity_x < 0 THEN\n        $ball_velocity_x = $ball_velocity_x - ($_RANDOM_INT % 2)\n    END_IF\n\n    IF $ball_velocity_y >= 0 THEN\n        $ball_velocity_y = $ball_velocity_y + ($_RANDOM_INT % 2)\n    ELSE IF $ball_velocity_y < 0 THEN\n        $ball_velocity_y = $ball_velocity_y - ($_RANDOM_INT % 2)\n    END_IF\nEND_FUNCTION\n\nFUNCTION update_ball_pos()\n    $ball_pos_x = $ball_pos_x + $ball_velocity_x\n    $ball_pos_y = $ball_pos_y + $ball_velocity_y\n\n    IF ($ball_pos_y >= 127 - BALL_RADIUS*2) || ($ball_pos_y <= BALL_RADIUS*2) THEN\n        $ball_velocity_y = $ball_velocity_y * -1\n    END_IF\n\n    IF $ball_pos_x >= 127 - BALL_RADIUS*2 THEN\n        $ball_velocity_x = $ball_velocity_x * -1\n    END_IF\n\n    IF $ball_pos_x <= BALL_RADIUS*2 THEN\n        VAR $paddle_top = $paddle_pos - PADDLE_HEIGHT/2\n        VAR $paddle_bottom = $paddle_pos + PADDLE_HEIGHT/2\n        IF $ball_pos_y >= $paddle_top && $ball_pos_y <= $paddle_bottom THEN\n            $ball_velocity_x = $ball_velocity_x * -1\n            $score = $score + 1\n\n            speed_up_ball()\n\n            SWC_FILL $_RANDOM_INT%255 $_RANDOM_INT%255 $_RANDOM_INT%255\n        ELSE\n            $ball_velocity_x = 0\n            $ball_velocity_y = 0\n            draw_gameover()\n        END_IF\n    END_IF\nEND_FUNCTION\n\nSWC_FILL 0 255 0\n\nWHILE TRUE\n    $active_key = $_READKEY\n    update_paddle_position()\n\n    update_ball_pos()\n\n    OLED_CLEAR\n    draw_paddle()\n    draw_court()\n    draw_ball()\n    OLED_UPDATE\n    DELAY 20\n\nEND_WHILE\n",
+  "ok": "ff0200130a13640214fe2a260404f0130a13640214fe2a260408f01304040cf013030410f013400418f00c0400f00c0420f0130f041cf013700414f00c13ff0c45000d066800021cfe0400f0096a000e09e8010e4d09d2000e09b7000e09f7000e4c131440074100000b0013190200f020068e0013060218f0260418f00214f00218f024068d000214f00418f0000013180200f02006b20013060218f0270418f0021cf00218f02206b100021cf00418f000000c0a0000000c137f0c0c4f137f137f137f0c4f137f137f0c137f4f0c0a000000080200130f0218f02705f8ff130f0218f02605fcff0d03fcff130203f8ff0c500c0a0000000802000204f005fcff0208f005f8ff130203fcff23137d03fcff2532061b010c0a000000130203f8ff23137d03f8ff25320630010c0a0000000d130203f8ff03fcff510c0a0000000c0c13ff454d09d2000e09b7000e09f7000e132813144a0196020c4b133c13144a01a0020c4b4c52000d067e0113140234fe23067a011363470b00076801000c0a0000000c020cf025069c0113020214fe2a020cf026040cf007b301000c020cf02206b20113020214fe2a020cf027040cf000000c0210f02506cc0113020214fe2a0210f0260410f007e301000c0210f02206e20113020214fe2a0210f0270410f000000c0a000000080200020cf00204f0260404f00210f00208f0260408f013040208f023137b0208f025320619020d3e0210f0280410f000137b0204f025062c020d3e020cf028040cf00013040204f023069102130f0218f02705f8ff130f0218f0260f05fcff0208f02303f8ff0208f025310683020d3e020cf028040cf00d0220f0260420f00983010e13ff0214fe2a13ff0214fe2a13ff0214fe2a45079002000c040cf00c0410f0093f010e00000c0a000047414d45204f5645520053636f72653a201f20f01f00"
+ },
+ {
+  "name": "sample_scripts/scrap.txt",
+  "mode": "file",
+  "source": "VAR foo = RANDUINT(0, 33333333)\nfoo = ULT(2,3)\nfoo = ULTE(2,3)\nfoo = UGT(2,3)\nfoo = UGTE(2,3)\nfoo = UDIV(2,3)\nfoo = UMOD(2,3)\nfoo = LSR(2,3)\n\nFUN WAIT_NOKEY()\n    WHILE _SW_BITFIELD\n        DELAY 0\n    END_WHILE\nEND_FUN\n\nVAR wall1_x_pos = 100\nVAR current_scroll_speed_pixel_per_frame = 1\n\n// WAIT_NOKEY()\n\nWHILE 1\n    IF _SW_BITFIELD\n        HALT\n    END_IF\n    DELAY 33\nEND_WHILE\n\n-----------------\nFUN update_wall_x_pos(x_pos_addr, amount)\n    VAR xpos_value = PEEK8(x_pos_addr)\n\nEND_FUN\n\n-----------------\n\nFUN PEEK32(addr)\n    VAR result = PEEK8(addr)\n    result |= (PEEK8(addr + 1) << 8)\n    result |= (PEEK8(addr + 2) << 16)\n    result |= (PEEK8(addr + 3) << 24)\n    RETURN result\nEND_FUN\n\nFUN POKE32(addr, value)\n    POKE8(addr, value & 0xFF)\n    POKE8(addr + 1, (value >> 8) & 0xFF)\n    POKE8(addr + 2, (value >> 16) & 0xFF)\n    POKE8(addr + 3, (value >> 24) & 0xFF)\nEND_FUN\n\nFUN PEEK16(addr)\n    VAR low = PEEK8(addr)\n    VAR high = PEEK8(addr + 1)\n    RETURN (high << 8) | low\nEND_FUN\n\nFUN POKE16(addr, value)\n    POKE8(addr, value & 0xFF)\n    POKE8(addr + 1, (value >> 8) & 0xFF)\nEND_FUN\n\n--------\n\n\nDEFINE WALL_THICKNESS_PIXELS 5\nDEFINE WALL_1_X_POS_ADDR 0xFA00\nDEFINE OLED_WIDTH 128\n\nVAR current_horizontal_scroll_speed_pixel_per_frame = 1\n\nFUN draw_wall(x_pos_addr)\n    VAR left_edge_pos = PEEK8(x_pos_addr)\n    VAR right_edge_pos = left_edge_pos + WALL_THICKNESS_PIXELS\n    IF left_edge_pos >= 0\n        pass\n    END_IF\nEND_FUN\n\nWHILE 1\n\n    DELAY 33\nEND_WHILE\n\n-------\n\nWHILE 1\n    draw_wall(WALL_1_X_POS_ADDR)\n    DELAY 33\nEND_WHILE",
+  "error_line": 36,
+  "error": "Invalid Variable Name: PEEK32"
+ },
+ {
+  "name": "sample_scripts/sw_bitfield.txt",
+  "mode": "file",
+  "source": "VAR sw = 0\n\n_STR_PRINT_FORMAT = 3\n_STR_PRINT_PADDING = 8\nOLED_CLEAR\n\nWHILE 1\nsw = _SW_BITFIELD\nOLED_CURSOR 20 20\nOLED_PRINT $sw\nOLED_UPDATE\nDELAY 20\nEND_WHILE\n",
+  "ok": "ff02000c0400f013030e13080e4d000d062a000270fe0400f0131413144a012c000c4b4c131440070e00000b1f00f01f00"
+ },
+ {
+  "name": "sample_scripts/test.txt",
+  "mode": "file",
+  "source": "DEFINE PATH C:\\user\n\nVAR a = 0\nVAR b = 0\nVAR c = 0\n\nIF a & b & c & a & b & c\n    STRING PATH\nEND_IF",
+  "ok": "ff02000c0400f00c0404f00c0f0408f00204f00200f00208f00204f00200f03030303030062b00012d0048000b433a5c7573657200"
+ },
+ {
+  "name": "sample_scripts/welcome.txt",
+  "mode": "file",
+  "source": "DEFAULTCHARDELAY 25\nDEFAULTDELAY 25\n\nDEFINE PLUS_BUTTON 28\n\nFUNCTION blink()\n    VAR $count = 0\n    WHILE $count < 4\n        SWC_FILL 100 100 100\n        DELAY 200\n        SWC_FILL 0 0 0\n        DELAY 200\n        $count = $count + 1\n    END_WHILE\nEND_FUNCTION\n\nOLED_CLEAR\nOLED_CURSOR 20 20\nOLED_PRINT Are you using\nOLED_CURSOR 20 35\nOLED_PRINT Windows?\n\nOLED_CURSOR 20 110\nOLED_PRINT -:No     +:Yes\nOLED_UPDATE\n\nblink()\n\nVAR $temp = 0\nVAR $is_win = $_BLOCKING_READKEY == PLUS_BUTTON\n\nIF $is_win THEN\n    SWC_FILL 0 128 0\n    WINDOWS R\n    DELAY 750\n    STRINGLN notepad\n    DELAY 750\nELSE\n    OLED_CLEAR\n    OLED_CURSOR 0 50\n    OLED_PRINT Open a text editor\n    OLED_CURSOR 0 65\n    OLED_PRINT Anykey when ready\n    OLED_UPDATE\n    $temp = $_BLOCKING_READKEY\n    SWC_FILL 0 128 0\nEND_IF\n\nOLED_CLEAR\nOLED_CURSOR 30 50\nOLED_PRINT Typing...\nOLED_UPDATE\n\nREM_BLOCK\ndolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Nulla consequat massa quis enim. Donec pede justo, fringilla vel, aliquet nec, vulputate eget, arcu. In enim justo, rhoncus ut, imperdiet a, venenatis vitae, justo. \nEND_REM\n\nSTRINGLN_BLOCK\ndolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Nulla consequat massa quis enim. Donec pede justo, fringilla vel, aliquet nec, vulputate eget, arcu. In enim justo, rhoncus ut, imperdiet a, venenatis vitae, justo. \nEND_STRINGLN\n\nSTRING_BLOCK\ndolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Nulla consequat massa quis enim. Donec pede justo, fringilla vel, aliquet nec, vulputate eget, arcu. In enim justo, rhoncus ut, imperdiet a, venenatis vitae, justo. \nEND_STRING\n\nIF $is_win THEN\n    CTRL +\n    REPEAT 4\n    WINDOWS UP\nEND_IF\n\nSWC_RESET 99\n\nLOOP0:\nSTRING first action\nENTER\n\nLOOP1:\nSTRING second action\nENTER\n\nLOOP2:\nSTRING third action\nENTER\nALT\nSTRINGLN_BLOCK\ndolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Donec quam felis, ultricies nec.\npellentesque eu, pretium quis, sem. Nulla consequat massa quis enim. Donec pede justo, fringilla vel, aliquet nec, vulputate eget, arcu. In enim justo, rhoncus ut, imperdiet a, venenatis vitae, justo. \nEND_STRINGLN\nOPTION\n\n\nLMOUSE\n\nMMOUSE ",
+  "ok": "ff02000d0428fe13030420fe13190404fe13190400fe4d131413144a01c6010c4b132313144a01d4010c4b136e13144a01dd010c4b4c0993010e0c0404f0131c0234fe200f0400f0066f000c13800c450108024101520141015201420108024201ee024001ec014901ee0240078f00004d13320c4a01f4010c4b13410c4a0107020c4b4c0234fe0404f00c13800c45004d1332131e4a0119020c4b4c0123024801240348012803410128034201230248012403480200f0061a0101010241012b0141012b01420101024201010241012b0141012b01420101024201010241012b0141012b01420101024201010241012b0141012b01420101024201010241012b0141012b01420101024201080241015203410152034201080242001363470c0220fe0224fe2a2006360101c303480128034101280342000d0220fe0224fe2a20064f0101d0034801280341012803420013020220fe0224fe2a2006910101de03480128034101280342010402410104024201eb034901c00449010402410104024201010b4101010b4201040b4101040b42000b000801000c05fcff00130403fcff2206c1011364136413644513c8400c0c0c4513c8400d03fcff2605fcff079b01000c0a000041726520796f75207573696e670057696e646f77733f002d3a4e6f20202020202b3a596573006e6f7465706164004f70656e2061207465787420656469746f7200416e796b6579207768656e20726561647900547970696e672e2e2e00646f6c6f722073697420616d65742c20636f6e7365637465747565722061646970697363696e6720656c69742e2041656e65616e20636f6d6d6f646f206c6967756c61206567657420646f6c6f722e2041656e65616e206d617373612e2043756d20736f63696973206e61746f7175652070656e617469627573206574206d61676e6973206469732070617274757269656e74206d6f6e7465732c206e61736365747572207269646963756c7573206d75732e20446f6e6563207175616d2066656c69732c20756c74726963696573206e65632c2070656c6c656e7465737175652065752c207072657469756d20717569732c2073656d2e204e756c6c612063006f6e736571756174206d61737361207175697320656e696d2e20446f6e65632070656465206a7573746f2c206672696e67696c6c612076656c2c20616c6971756574206e65632c2076756c70757461746520656765742c20617263752e20496e20656e696d206a7573746f2c2072686f6e6375732075742c20696d7065726469657420612c2076656e656e617469732076697461652c206a7573746f2e2000666972737420616374696f6e007365636f6e6420616374696f6e00746869726420616374696f6e00646f6c6f722073697420616d65742c20636f6e7365637465747565722061646970697363696e6720656c69742e2041656e65616e20636f6d6d6f646f206c6967756c61206567657420646f6c6f722e2041656e65616e206d617373612e2043756d20736f63696973206e61746f7175652070656e617469627573206574206d61676e6973206469732070617274757269656e74206d6f6e7465732c206e61736365747572207269646963756c7573206d75732e20446f6e6563207175616d2066656c69732c20756c74726963696573206e65632e0070656c6c656e7465737175652065752c207072657469756d20717569732c2073656d2e204e756c6c6120636f6e736571756174206d61737361207175697320656e696d2e20446f6e65632070656465206a7573746f2c206672696e67696c6c612076656c2c20616c6971756574206e65632c2076756c70757461746520656765742c20617263752e20496e20656e696d206a7573746f2c2072686f6e6375732075742c20696d7065726469657420612c2076656e656e617469732076697461652c206a7573746f2e2000"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key1.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F1 \n",
+  "ok": "ff020001080241013a0341013a0342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key10.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F10 \n\n",
+  "ok": "ff0200010802410143034101430342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key11.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F11 \n",
+  "ok": "ff0200010802410144034101440342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key12.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F12 \n\n",
+  "ok": "ff0200010802410145034101450342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key13.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL F10 \n\n",
+  "ok": "ff0200010102410143034101430342010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key14.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL F11 \n\n",
+  "ok": "ff0200010102410144034101440342010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key15.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL F12 \n\n",
+  "ok": "ff0200010102410145034101450342010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key2.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F2 \n\n",
+  "ok": "ff020001080241013b0341013b0342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key3.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F3 \n\n",
+  "ok": "ff020001080241013c0341013c0342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key4.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F4 \n",
+  "ok": "ff020001080241013d0341013d0342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key5.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F5 \n\n",
+  "ok": "ff020001080241013e0341013e0342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key6.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F6 \n\n",
+  "ok": "ff020001080241013f0341013f0342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key7.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F7 \n\n",
+  "ok": "ff0200010802410140034101400342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key8.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F8 \n",
+  "ok": "ff0200010802410141034101410342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Autohotkey/key9.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "GUI F9 \n\n",
+  "ok": "ff0200010802410142034101420342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key1.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_VOLDOWN\n",
+  "ok": "ff020001800441018004420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key10.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL PAGEUP\n",
+  "ok": "ff020001010241014b0341014b0342010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key11.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL D\nDELAY 600\nENTER \n",
+  "ok": "ff0200010102410144014101440142010102420158024001280341012803420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key12.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL PAGEDOWN\n",
+  "ok": "ff020001010241014e0341014e0342010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key13.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL w\n",
+  "ok": "ff0200010102410177014101770142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key14.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL SHIFT t\n",
+  "ok": "ff02000101024101020241017401410174014201020242010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key15.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTCHARDELAY 50\nCONTROL s\nDELAY 600\nENTER\nDELAY 600\nCONTROL w\n",
+  "ok": "ff020013320404fe0101024101730141017301420101024201580240012803410128034201580240010102410177014101770142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key2.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_MUTE\n",
+  "ok": "ff020001200441012004420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key3.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_VOLUP\n",
+  "ok": "ff020001400441014004420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key4.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_PREV\n",
+  "ok": "ff020001020441010204420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key5.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_PP\n",
+  "ok": "ff020001100441011004420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key6.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_NEXT\n",
+  "ok": "ff020001010441010104420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key7.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL -\n",
+  "ok": "ff020001010241012d0141012d0142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key8.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL 0\n",
+  "ok": "ff0200010102410130014101300142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Browser/key9.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL +\n",
+  "ok": "ff020001010241012b0141012b0142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key1.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "NUMLOCK\n",
+  "ok": "ff020001530341015303420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key10-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_1\n",
+  "ok": "ff02000c0400fe0c0404fe015903420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key10.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_1\n",
+  "ok": "ff02000c0400fe0c0404fe015903410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key11-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_2\n",
+  "ok": "ff02000c0400fe0c0404fe015a03420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key11.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_2\n",
+  "ok": "ff02000c0400fe0c0404fe015a03410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key12-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_3\n",
+  "ok": "ff02000c0400fe0c0404fe015b03420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key12.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_3\n",
+  "ok": "ff02000c0400fe0c0404fe015b03410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key13-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_0\n",
+  "ok": "ff02000c0400fe0c0404fe016203420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key13.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_0\n",
+  "ok": "ff02000c0400fe0c0404fe016203410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key14-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_DOT\n",
+  "ok": "ff02000c0400fe0c0404fe016303420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key14.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_DOT\n",
+  "ok": "ff02000c0400fe0c0404fe016303410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key15-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_ENTER\n",
+  "ok": "ff02000c0400fe0c0404fe015803420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key15.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_ENTER\n",
+  "ok": "ff02000c0400fe0c0404fe015803410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key2-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_MINUS\n",
+  "ok": "ff02000c0400fe0c0404fe015603420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key2.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_MINUS\n",
+  "ok": "ff02000c0400fe0c0404fe015603410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key3-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_PLUS\n",
+  "ok": "ff02000c0400fe0c0404fe015703420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key3.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_PLUS\n",
+  "ok": "ff02000c0400fe0c0404fe015703410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key4-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_7\n",
+  "ok": "ff02000c0400fe0c0404fe015f03420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key4.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_7\n",
+  "ok": "ff02000c0400fe0c0404fe015f03410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key5-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_8\n",
+  "ok": "ff02000c0400fe0c0404fe016003420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key5.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_8\n",
+  "ok": "ff02000c0400fe0c0404fe016003410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key6-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_9\n",
+  "ok": "ff02000c0400fe0c0404fe016103420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key6.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_9\n",
+  "ok": "ff02000c0400fe0c0404fe016103410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key7-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_4\n",
+  "ok": "ff02000c0400fe0c0404fe015c03420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key7.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_4\n",
+  "ok": "ff02000c0400fe0c0404fe015c03410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key8-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_5\n",
+  "ok": "ff02000c0400fe0c0404fe015d03420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key8.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_5\n",
+  "ok": "ff02000c0400fe0c0404fe015d03410b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key9-release.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYUP KP_6\n",
+  "ok": "ff02000c0400fe0c0404fe015e03420b"
+ },
+ {
+  "name": "sample_profiles/profile_Numpad/key9.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTDELAY 0\nDEFAULTCHARDELAY 0\nKEYDOWN KP_6\n",
+  "ok": "ff02000c0400fe0c0404fe015e03410b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key1.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "ESCAPE\n",
+  "ok": "ff020001290341012903420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key10.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "F5",
+  "ok": "ff0200013e0341013e03420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key11.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "F7\n\n",
+  "ok": "ff020001400341014003420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key12.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL D\n\n",
+  "ok": "ff0200010102410144014101440142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key13.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL Z\n\n",
+  "ok": "ff020001010241015a0141015a0142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key14.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL SHIFT Z\n\n",
+  "ok": "ff02000101024101020241015a0141015a014201020242010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key15.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL S\n\n",
+  "ok": "ff0200010102410153014101530142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key2.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING V\n",
+  "ok": "ff0200010800480b5600"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key3.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING W\n",
+  "ok": "ff0200010800480b5700"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key4.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL -\n\n",
+  "ok": "ff020001010241012d0141012d0142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key5.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING L\n\n",
+  "ok": "ff0200010800480b4c00"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key6.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL +\n\n",
+  "ok": "ff020001010241012b0141012b0142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key7.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING c\n\n",
+  "ok": "ff0200010800480b6300"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key8.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING e\n\n",
+  "ok": "ff0200010800480b6500"
+ },
+ {
+  "name": "sample_profiles/profile_Photoshop/key9.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING b\n\n",
+  "ok": "ff0200010800480b6200"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key1.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING LUL \n",
+  "ok": "ff0200010800480b4c554c2000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key10.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING Sadge \n\n",
+  "ok": "ff0200010800480b53616467652000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key11.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING Pog \n\n",
+  "ok": "ff0200010800480b506f672000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key12.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING KKona \n\n",
+  "ok": "ff0200010800480b4b4b6f6e612000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key13.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL c\n\n",
+  "ok": "ff0200010102410163014101630142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key14.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL v\n\n",
+  "ok": "ff0200010102410176014101760142010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key15.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "ENTER\n\n",
+  "ok": "ff020001280341012803420b"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key2.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING TriHard \n",
+  "ok": "ff0200010800480b547269486172642000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key3.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING 4Head \n\n",
+  "ok": "ff0200010800480b34486561642000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key4.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING Kappa \n",
+  "ok": "ff0200010800480b4b617070612000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key5.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING PJSalt \n",
+  "ok": "ff0200010800480b504a53616c742000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key6.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING KEKW \n",
+  "ok": "ff0200010800480b4b454b572000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key7.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING monkaS \n\n",
+  "ok": "ff0200010800480b6d6f6e6b61532000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key8.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING PogU \n\n",
+  "ok": "ff0200010800480b506f67552000"
+ },
+ {
+  "name": "sample_profiles/profile_Twitch/key9.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "STRING catJAM \n\n",
+  "ok": "ff0200010800480b6361744a414d2000"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key1.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "DEFAULTCHARDELAY 25\nDEFAULTDELAY 25\n\nDEFINE PLUS_BUTTON 17\n\nFUNCTION blink()\n    VAR $count = 0\n    WHILE $count < 4\n        SWC_FILL 100 100 100\n        DELAY 200\n        SWC_FILL 0 0 0\n        DELAY 200\n        $count = $count + 1\n    END_WHILE\nEND_FUNCTION\n\nOLED_CLEAR\nOLED_CURSOR 20 0\nOLED_PRINT Are you using\nOLED_CURSOR 20 15\nOLED_PRINT Windows?\n\nOLED_CURSOR 20 50\nOLED_PRINT -:No     +:Yes\nOLED_UPDATE\n\nblink()\n\nVAR $temp = 0\nVAR $is_win = $_BLOCKING_READKEY == PLUS_BUTTON\n\nIF $is_win THEN\n    SWC_FILL 0 128 0\n    WINDOWS R\n    DELAY 750\n    STRINGLN notepad\n    DELAY 750\nELSE\n    OLED_CLEAR\n    OLED_CURSOR 10 20\n    OLED_PRINT Open a text editor\n    OLED_CURSOR 10 40\n    OLED_PRINT Anykey when ready\n    OLED_UPDATE\n    $temp = $_BLOCKING_READKEY\n    SWC_FILL 0 128 0\nEND_IF\n\nOLED_CLEAR\nOLED_CURSOR 30 25\nOLED_PRINT Typing...\nOLED_UPDATE\n\nSTRINGLN_BLOCK\nWelcome to duckyPad!\n _\n<(.)__\n (___/\n\nI can automate any keyboard/mouse task you want.\nFrom simple shortcuts to complex scripts (like this one!)\n\n----\n\nduckyPad uses duckyScript. It's very powerful but can get pretty complex.\n\nLet's start simple!\n\nThis row has a few shortcuts. Easy to write but still very useful.\n\nTry out each row to see what duckyPad can do!\n\n----\n\nFull instructions:\n\nduckyPad.com\n\nQuestions or comments? Join our Discord!\n\nhttps://discord.gg/4sJCBx5\nEND_STRINGLN\n\nIF $is_win THEN\n    CTRL +\n    REPEAT 4\n    WINDOWS UP\nEND_IF\n\nSWC_RESET 99\n",
+  "ok": "ff020013190404fe13190400fe4d0c13144a019e010c4b130f13144a01ac010c4b133213144a01b5010c4b4c096b010e0c0404f013110234fe200f0400f00665000c13800c450108024101520141015201420108024201ee024001c4014901ee0240078700004d1314130a4a01cc010c4b1328130a4a01df010c4b4c0234fe0404f00c13800c45004d1319131e4a01f1010c4b4c01fb01490110024901130249011a024901210249012202490153024901210249018d024901210249019202490121024901dc02490121024901f00249012102490133034901210249018d02490121024901610349012102490174034901210249018103490121024901aa03490200f006660101010241012b0141012b01420101024201010241012b0141012b01420101024201010241012b0141012b01420101024201010241012b0141012b01420101024201010241012b0141012b01420101024201080241015203410152034201080242001363470b000801000c05fcff00130403fcff220699011364136413644513c8400c0c0c4513c8400d03fcff2605fcff077301000c0a000041726520796f75207573696e670057696e646f77733f002d3a4e6f20202020202b3a596573006e6f7465706164004f70656e2061207465787420656469746f7200416e796b6579207768656e20726561647900547970696e672e2e2e0057656c636f6d6520746f206475636b795061642100205f003c282e295f5f0020285f5f5f2f0000492063616e206175746f6d61746520616e79206b6579626f6172642f6d6f757365207461736b20796f752077616e742e0046726f6d2073696d706c652073686f72746375747320746f20636f6d706c6578207363726970747320286c696b652074686973206f6e652129002d2d2d2d006475636b795061642075736573206475636b795363726970742e2049742773207665727920706f77657266756c206275742063616e206765742070726574747920636f6d706c65782e004c657427732073746172742073696d706c6521005468697320726f77206861732061206665772073686f7274637574732e204561737920746f20777269746520627574207374696c6c20766572792075736566756c2e00547279206f7574206561636820726f7720746f207365652077686174206475636b795061642063616e20646f210046756c6c20696e737472756374696f6e733a006475636b795061642e636f6d005175657374696f6e73206f7220636f6d6d656e74733f204a6f696e206f757220446973636f7264210068747470733a2f2f646973636f72642e67672f34734a4342783500"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key10.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "SWC_FILL 0 128 0\nOLED_CLEAR\nOLED_CURSOR 10 10\nOLED_PRINT Open a text editor\nOLED_CURSOR 10 50\nOLED_PRINT Anykey when ready\nOLED_UPDATE\nVAR $temp = $_BLOCKING_READKEY\n\nOLED_CLEAR\nOLED_CURSOR 30 30\nOLED_PRINT Typing...\nOLED_UPDATE\n\nSTRINGLN_BLOCK\nduckyScript also supports Variables, Conditional Statements, Loops, Functions, and more. Making it closer to a general-purpose language.\nEND_STRINGLN\nSWC_RESET 99\n",
+  "ok": "ff02000c13800c454d130a130a4a0138000c4b1332130a4a014b000c4b4c0234fe0400f04d131e131e4a015d000c4b4c016700491363470b4f70656e2061207465787420656469746f7200416e796b6579207768656e20726561647900547970696e672e2e2e006475636b7953637269707420616c736f20737570706f727473205661726961626c65732c20436f6e646974696f6e616c2053746174656d656e74732c204c6f6f70732c2046756e6374696f6e732c20616e64206d6f72652e204d616b696e6720697420636c6f73657220746f20612067656e6572616c2d707572706f7365206c616e67756167652e00"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key11.txt",
+  "mode": "key",
+  "allow_abort": true,
+  "dont_repeat": false,
+  "source": "VAR $count = 5\n\nWHILE $count > 0\n\tOLED_CLEAR\n\tOLED_CURSOR 30 30\n\tOLED_PRINT Count: $count\n\tOLED_UPDATE\n\n\t$count = $count - 1\n\tDELAY 500\nEND_WHILE\n",
+  "ok": "ff02000d0430fe13050400f0000c0200f0240630004d131e131e4a0132000c4b4c0d0200f0270400f001f40140070c00000b436f756e743a201f00f01f00"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key12.txt",
+  "mode": "key",
+  "allow_abort": true,
+  "dont_repeat": false,
+  "source": "SWC_FILL 64 64 64\n\n$_RANDOM_MIN = 0\n$_RANDOM_MAX = 100\n\nWHILE 1\n\tOLED_CLEAR\n\tOLED_CURSOR 20 10\n\tOLED_PRINT Here are some\n\tOLED_CURSOR 10 25\n\tOLED_PRINT Random numbers!\n\tOLED_CURSOR 50 40\n\tOLED_PRINT $_RANDOM_INT\n\tOLED_UPDATE\n\tDELAY 333\nEND_WHILE\n\nSWC_RESET 99\n",
+  "ok": "ff02000d0430fe134013401340450c040cfe13640410fe000d0643004d130a13144a0148000c4b1319130a4a0156000c4b132813324a0166000c4b4c014d0140071700001363470b486572652061726520736f6d650052616e646f6d206e756d6265727321001f14fe1f00"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key2.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS e\n",
+  "ok": "ff0200010802410165014101650142010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key3.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS d\n",
+  "ok": "ff0200010802410164014101640142010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key4.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "SWC_FILL 0 128 0\nOLED_CLEAR\nOLED_CURSOR 10 10\nOLED_PRINT Open a text editor\nOLED_CURSOR 10 50\nOLED_PRINT Anykey when ready\nOLED_UPDATE\nVAR $temp = $_BLOCKING_READKEY\n\nOLED_CLEAR\nOLED_CURSOR 30 30\nOLED_PRINT Typing...\nOLED_UPDATE\n\nSTRINGLN_BLOCK\nOnce familiar with simple shortcuts, try longer multi-line scripts!\n\nType boilerplate text, terminal commands, or perform multi-step key combos.\n\nEND_STRINGLN\nSWC_RESET 99\n",
+  "ok": "ff02000c13800c454d130a130a4a0144000c4b1332130a4a0157000c4b4c0234fe0400f04d131e131e4a0169000c4b4c0173004901b7004901b8004901b700491363470b4f70656e2061207465787420656469746f7200416e796b6579207768656e20726561647900547970696e672e2e2e004f6e63652066616d696c69617220776974682073696d706c652073686f7274637574732c20747279206c6f6e676572206d756c74692d6c696e6520736372697074732100005479706520626f696c6572706c61746520746578742c207465726d696e616c20636f6d6d616e64732c206f7220706572666f726d206d756c74692d73746570206b657920636f6d626f732e00"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key5.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS r\nDELAY 600\nSTRING https://www.youtube.com/watch?v=dQw4w9WgXcQ\nENTER\n",
+  "ok": "ff020001080241017201410172014201080242015802400124004801280341012803420b68747470733a2f2f7777772e796f75747562652e636f6d2f77617463683f763d645177347739576758635100"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key6.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MOUSE_MOVE 0 50\nDELAY 250\nMOUSE_MOVE 50 0\nDELAY 250\nMOUSE_MOVE 0 -50\nDELAY 250\nMOUSE_MOVE -50 0\nDELAY 250\n",
+  "ok": "ff020013320c4413fa400c13324413fa4013323e0c4413fa400c13323e4413fa400b"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key7.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "SWC_FILL 0 128 0\nOLED_CLEAR\nOLED_CURSOR 10 10\nOLED_PRINT Open a text editor\nOLED_CURSOR 10 50\nOLED_PRINT Anykey when ready\nOLED_UPDATE\nVAR $temp = $_BLOCKING_READKEY\n\nOLED_CLEAR\nOLED_CURSOR 30 30\nOLED_PRINT Typing...\nOLED_UPDATE\n\n\nSTRINGLN_BLOCK\nYou can also control the OLED screen and RGB backlight on-the-fly!\nEND_STRINGLN\nSWC_RESET 99\n",
+  "ok": "ff02000c13800c454d130a130a4a0138000c4b1332130a4a014b000c4b4c0234fe0400f04d131e131e4a015d000c4b4c016700491363470b4f70656e2061207465787420656469746f7200416e796b6579207768656e20726561647900547970696e672e2e2e00596f752063616e20616c736f20636f6e74726f6c20746865204f4c45442073637265656e20616e6420524742206261636b6c69676874206f6e2d7468652d666c792100"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key8.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "OLED_CLEAR\n\nOLED_CURSOR 20 10\nOLED_PRINT Hello World!\n\nOLED_CURSOR 20 50\nOLED_PRINT Bottom Text\n\nOLED_UPDATE\n\nVAR $temp = $_BLOCKING_READKEY\n",
+  "ok": "ff02004d130a13144a0120000c4b133213144a012d000c4b4c0234fe0400f00b48656c6c6f20576f726c642100426f74746f6d205465787400"
+ },
+ {
+  "name": "sample_profiles/profile_Welcome/key9.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "OLED_CLEAR\nOLED_CURSOR 5 20\nOLED_PRINT Simple RGB Demo!\nOLED_UPDATE\n\n// Change all RGB colors\nSWC_FILL 64 64 64\n\n// Change individual RGB\nSWC_SET 1 128 0 0\nSWC_SET 2 0 128 0\nSWC_SET 3 0 0 128\n\nVAR $temp = $_BLOCKING_READKEY\n\n// reset RGB color\nSWC_RESET 99\n",
+  "ok": "ff02004d131413054a0134000c4b4c134013401340450c0c13800d460c13800c13024613800c0c1303460234fe0400f01363470b53696d706c65205247422044656d6f2100"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key1.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_VOLDOWN\n",
+  "ok": "ff020001800441018004420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key10.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "CONTROL SHIFT ESC\n",
+  "ok": "ff02000101024101020241012903410129034201020242010102420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key11.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS e\n",
+  "ok": "ff0200010802410165014101650142010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key12.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS BREAK\n",
+  "ok": "ff0200010802410148034101480342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key13.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS x\nSTRING i\n",
+  "ok": "ff020001080241017801410178014201080242011800480b6900"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key15.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS r\nDELAY 600\nSTRING cmd\nENTER\n",
+  "ok": "ff020001080241017201410172014201080242015802400124004801280341012803420b636d6400"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key2.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_MUTE\n",
+  "ok": "ff020001200441012004420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key3.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_VOLUP\n",
+  "ok": "ff020001400441014004420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key4.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_PREV\n",
+  "ok": "ff020001020441010204420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key5.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_PP\n",
+  "ok": "ff020001100441011004420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key6.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "MK_NEXT\n",
+  "ok": "ff020001010441010104420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key7.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "LOOP0:\nSWCOLOR 160 0 0\nWINDOWS M\n\nLOOP1:\nSWCOLOR 64 53 255\nWINDOWS SHIFT M\n",
+  "ok": "ff02000d0428fe13020420fe0c0220fe0224fe2a20062e000c0c13a00c4601080241014d0141014d014201080242000d0220fe0224fe2a20065b0013ff133513400c460108024101020241014d0141014d01420102024201080242000b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key8.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS TAB\n",
+  "ok": "ff020001080241012b0341012b0342010802420b"
+ },
+ {
+  "name": "sample_profiles/profile_Windows/key9.txt",
+  "mode": "key",
+  "allow_abort": false,
+  "dont_repeat": false,
+  "source": "WINDOWS r\nDELAY 600\nSTRING devmgmt.msc\nENTER\n",
+  "ok": "ff020001080241017201410172014201080242015802400124004801280341012803420b6465766d676d742e6d736300"
+ }
+]

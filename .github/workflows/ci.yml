@@ -31,5 +31,7 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Tests
         run: cargo test --all
+      - name: Opcode tables match the reference compiler and firmware
+        run: python3 planning/tools/gen_dsvm_tables.py --check
       - name: Pins are exact
         run: planning/tools/check_pins.sh
