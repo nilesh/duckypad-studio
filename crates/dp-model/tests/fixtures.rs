@@ -151,3 +151,36 @@ fn config_edits_keep_other_bytes() {
     let expected = original.replacen(&format!("z1 {old}\n"), "z1 New\n", 1);
     assert_eq!(edited, expected);
 }
+
+/// Hardware-data check (DPS-074): round-trips a real dump.
+/// Run: `DP_CARD_DIR=/path/to/dump cargo test -p dp-model -- --ignored real_card`
+#[test]
+#[ignore = "needs a dump of a real card in DP_CARD_DIR"]
+fn real_card_round_trip() {
+    let dir = std::env::var("DP_CARD_DIR").expect("set DP_CARD_DIR");
+    let card = Card::from_dir(std::path::Path::new(&dir)).unwrap();
+    let mut rebuilt = card.clone();
+    let profiles = card.profiles().unwrap();
+    assert!(!profiles.is_empty());
+    let mut unknown = Vec::new();
+    for p in &profiles {
+        rebuilt.edit_config(&p.name, |_| Ok(())).unwrap();
+        for (raw, line) in card.config(&p.name).unwrap().lines() {
+            if line == dp_model::ConfigLine::Other {
+                unknown.push(format!("{}: {raw:?}", p.name));
+            }
+        }
+    }
+    let diffs: Vec<&String> = card
+        .files()
+        .iter()
+        .filter(|(path, bytes)| rebuilt.file(path) != Some(bytes.as_slice()))
+        .map(|(p, _)| p)
+        .collect();
+    println!(
+        "{} files, {} profiles, unrecognised config lines: {unknown:?}",
+        card.files().len(),
+        profiles.len()
+    );
+    assert!(diffs.is_empty(), "changed on round trip: {diffs:?}");
+}
