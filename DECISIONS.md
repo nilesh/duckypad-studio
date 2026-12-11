@@ -61,3 +61,10 @@ The compiler must be byte-identical to DuckStack `ddcad20`. Where the reference 
 - Errors raised as exceptions inside the reference (for example "Recursive DEFINE") report a stale line number left over from the previous compile. We report the real line; the differential tests skip the line check for these.
 
 Accepted divergences, never seen in real scripts: integer `/` folding with operands above 2^53 uses exact truncation rather than float rounding, and folded constants above 2^20 bits are rejected instead of computed.
+
+## DEC-009: GPUI Kit 0.13.0 from crates.io (on gpui-pre 0.3.16) for now
+
+- Date: 2026-12-12. Status: accepted (spike DPS-005).
+- Context: GPUI 0.3.0 (official, `zed-industries/gpui`) was published on 9 Dec 2026. GPUI Kit `main` moved to it at commit `5e6fdb4`, but that commit cannot be used as a git dependency: `crates/component-macros` sets `default-features = false` on a workspace dependency that keeps default features, which edition 2024 rejects, so Cargo skips the crate and resolution fails. The published `gpui-kit 0.13.0` builds on `gpui-pre 0.3.16` (the Kit team's packaging of GPUI before the move).
+- Decision: depend on `gpui-kit = "=0.13.0"` from crates.io. It enables GPUI's `runtime_shaders` on macOS, so the app builds with the Command Line Tools alone (no Xcode `metal` compiler).
+- Consequences: we are one step behind official GPUI. Move to the first GPUI Kit release that targets official `gpui` 0.3.x; the app crate is a thin layer, so the change is limited to `crates/duckypad-studio`. Report the manifest bug upstream.

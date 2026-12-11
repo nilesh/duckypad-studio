@@ -22,6 +22,8 @@ dp-sync = { path = "crates/dp-sync" }
 thiserror = "=2.0.21"
 md-5 = "=0.11.0"
 hidapi = { version = "=2.6.7", default-features = false }
+# GPUI Kit from crates.io (runs on gpui-pre 0.3.16), see DEC-009.
+gpui-kit = "=0.13.0"
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
 clap = { version = "=4.6.10", features = ["derive"] }
