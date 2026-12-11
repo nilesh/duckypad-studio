@@ -1,0 +1,29 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - name: Build release binaries (arm64)
+        run: cargo build --release --workspace
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp target/release/dp-cli dist/ 2>/dev/null || true
+          tar -C dist -czf duckypad-studio-${GITHUB_REF_NAME}-macos-arm64.tar.gz .
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PRE=""
+          case "$GITHUB_REF_NAME" in *-beta.*) PRE="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" $PRE --generate-notes duckypad-studio-*.tar.gz

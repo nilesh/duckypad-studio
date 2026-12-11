@@ -12,7 +12,7 @@ authors = ["Nilesh Chaudhari"]
 
 [workspace.dependencies]
 # Internal crates
-dp-proto = { path = "crates/dp-proto" }
+dp-proto = { path = "crates/dp-proto", default-features = false }
 dp-device = { path = "crates/dp-device" }
 dp-model = { path = "crates/dp-model" }
 dp-script = { path = "crates/dp-script" }

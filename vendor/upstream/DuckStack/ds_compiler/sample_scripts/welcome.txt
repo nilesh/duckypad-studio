@@ -1,0 +1,95 @@
+DEFAULTCHARDELAY 25
+DEFAULTDELAY 25
+
+DEFINE PLUS_BUTTON 28
+
+FUNCTION blink()
+    VAR $count = 0
+    WHILE $count < 4
+        SWC_FILL 100 100 100
+        DELAY 200
+        SWC_FILL 0 0 0
+        DELAY 200
+        $count = $count + 1
+    END_WHILE
+END_FUNCTION
+
+OLED_CLEAR
+OLED_CURSOR 20 20
+OLED_PRINT Are you using
+OLED_CURSOR 20 35
+OLED_PRINT Windows?
+
+OLED_CURSOR 20 110
+OLED_PRINT -:No     +:Yes
+OLED_UPDATE
+
+blink()
+
+VAR $temp = 0
+VAR $is_win = $_BLOCKING_READKEY == PLUS_BUTTON
+
+IF $is_win THEN
+    SWC_FILL 0 128 0
+    WINDOWS R
+    DELAY 750
+    STRINGLN notepad
+    DELAY 750
+ELSE
+    OLED_CLEAR
+    OLED_CURSOR 0 50
+    OLED_PRINT Open a text editor
+    OLED_CURSOR 0 65
+    OLED_PRINT Anykey when ready
+    OLED_UPDATE
+    $temp = $_BLOCKING_READKEY
+    SWC_FILL 0 128 0
+END_IF
+
+OLED_CLEAR
+OLED_CURSOR 30 50
+OLED_PRINT Typing...
+OLED_UPDATE
+
+REM_BLOCK
+dolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Nulla consequat massa quis enim. Donec pede justo, fringilla vel, aliquet nec, vulputate eget, arcu. In enim justo, rhoncus ut, imperdiet a, venenatis vitae, justo. 
+END_REM
+
+STRINGLN_BLOCK
+dolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Nulla consequat massa quis enim. Donec pede justo, fringilla vel, aliquet nec, vulputate eget, arcu. In enim justo, rhoncus ut, imperdiet a, venenatis vitae, justo. 
+END_STRINGLN
+
+STRING_BLOCK
+dolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Nulla consequat massa quis enim. Donec pede justo, fringilla vel, aliquet nec, vulputate eget, arcu. In enim justo, rhoncus ut, imperdiet a, venenatis vitae, justo. 
+END_STRING
+
+IF $is_win THEN
+    CTRL +
+    REPEAT 4
+    WINDOWS UP
+END_IF
+
+SWC_RESET 99
+
+LOOP0:
+STRING first action
+ENTER
+
+LOOP1:
+STRING second action
+ENTER
+
+LOOP2:
+STRING third action
+ENTER
+ALT
+STRINGLN_BLOCK
+dolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Donec quam felis, ultricies nec.
+pellentesque eu, pretium quis, sem. Nulla consequat massa quis enim. Donec pede justo, fringilla vel, aliquet nec, vulputate eget, arcu. In enim justo, rhoncus ut, imperdiet a, venenatis vitae, justo. 
+END_STRINGLN
+OPTION
+
+
+LMOUSE
+
+MMOUSE 
