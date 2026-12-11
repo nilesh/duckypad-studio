@@ -13,604 +13,93 @@ pub struct Op {
     pub is_virtual: bool,
 }
 
-pub const OP_NOP: Op = Op {
-    name: "NOP",
-    code: 0,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PUSHC16: Op = Op {
-    name: "PUSHC16",
-    code: 1,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_PUSHI: Op = Op {
-    name: "PUSHI",
-    code: 2,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_PUSHR: Op = Op {
-    name: "PUSHR",
-    code: 3,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_POPI: Op = Op {
-    name: "POPI",
-    code: 4,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_POPR: Op = Op {
-    name: "POPR",
-    code: 5,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_BRZ: Op = Op {
-    name: "BRZ",
-    code: 6,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_JMP: Op = Op {
-    name: "JMP",
-    code: 7,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_ALLOC: Op = Op {
-    name: "ALLOC",
-    code: 8,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_CALL: Op = Op {
-    name: "CALL",
-    code: 9,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_RET: Op = Op {
-    name: "RET",
-    code: 10,
-    len: 3,
-    is_virtual: false,
-};
-pub const OP_HALT: Op = Op {
-    name: "HALT",
-    code: 11,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PUSH0: Op = Op {
-    name: "PUSH0",
-    code: 12,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PUSH1: Op = Op {
-    name: "PUSH1",
-    code: 13,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_DROP: Op = Op {
-    name: "DROP",
-    code: 14,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_DUP: Op = Op {
-    name: "DUP",
-    code: 15,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_RANDINT: Op = Op {
-    name: "RANDINT",
-    code: 16,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_RANDUINT: Op = Op {
-    name: "RANDUINT",
-    code: 17,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PUSHC32: Op = Op {
-    name: "PUSHC32",
-    code: 18,
-    len: 5,
-    is_virtual: false,
-};
-pub const OP_PUSHC8: Op = Op {
-    name: "PUSHC8",
-    code: 19,
-    len: 2,
-    is_virtual: false,
-};
-pub const OP_PEEK8: Op = Op {
-    name: "PEEK8",
-    code: 24,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PEEKU8: Op = Op {
-    name: "PEEKU8",
-    code: 25,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PEEK16: Op = Op {
-    name: "PEEK16",
-    code: 26,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PEEKU16: Op = Op {
-    name: "PEEKU16",
-    code: 27,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PEEK32: Op = Op {
-    name: "PEEK32",
-    code: 28,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_POKE8: Op = Op {
-    name: "POKE8",
-    code: 29,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_POKE16: Op = Op {
-    name: "POKE16",
-    code: 30,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_POKE32: Op = Op {
-    name: "POKE32",
-    code: 31,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_EQ: Op = Op {
-    name: "EQ",
-    code: 32,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_NOTEQ: Op = Op {
-    name: "NOTEQ",
-    code: 33,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_LT: Op = Op {
-    name: "LT",
-    code: 34,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_LTE: Op = Op {
-    name: "LTE",
-    code: 35,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_GT: Op = Op {
-    name: "GT",
-    code: 36,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_GTE: Op = Op {
-    name: "GTE",
-    code: 37,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_ADD: Op = Op {
-    name: "ADD",
-    code: 38,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_SUB: Op = Op {
-    name: "SUB",
-    code: 39,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_MULT: Op = Op {
-    name: "MULT",
-    code: 40,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_DIV: Op = Op {
-    name: "DIV",
-    code: 41,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_MOD: Op = Op {
-    name: "MOD",
-    code: 42,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_POW: Op = Op {
-    name: "POW",
-    code: 43,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_LSHIFT: Op = Op {
-    name: "LSL",
-    code: 44,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_RSHIFT: Op = Op {
-    name: "ASR",
-    code: 45,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_BITOR: Op = Op {
-    name: "BITOR",
-    code: 46,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_BITXOR: Op = Op {
-    name: "BITXOR",
-    code: 47,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_BITAND: Op = Op {
-    name: "BITAND",
-    code: 48,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_LOGIAND: Op = Op {
-    name: "LOGIAND",
-    code: 49,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_LOGIOR: Op = Op {
-    name: "LOGIOR",
-    code: 50,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_ULT: Op = Op {
-    name: "ULT",
-    code: 51,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_ULTE: Op = Op {
-    name: "ULTE",
-    code: 52,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_UGT: Op = Op {
-    name: "UGT",
-    code: 53,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_UGTE: Op = Op {
-    name: "UGTE",
-    code: 54,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_UDIV: Op = Op {
-    name: "UDIV",
-    code: 55,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_UMOD: Op = Op {
-    name: "UMOD",
-    code: 56,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_LSR: Op = Op {
-    name: "LSR",
-    code: 57,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_BITINV: Op = Op {
-    name: "BITINV",
-    code: 60,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_LOGINOT: Op = Op {
-    name: "LOGINOT",
-    code: 61,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_USUB: Op = Op {
-    name: "USUB",
-    code: 62,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_DELAY: Op = Op {
-    name: "DELAY",
-    code: 64,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_KDOWN: Op = Op {
-    name: "KDOWN",
-    code: 65,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_KUP: Op = Op {
-    name: "KUP",
-    code: 66,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_MSCL: Op = Op {
-    name: "MSCL",
-    code: 67,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_MMOV: Op = Op {
-    name: "MMOV",
-    code: 68,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_SWCF: Op = Op {
-    name: "SWCF",
-    code: 69,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_SWCC: Op = Op {
-    name: "SWCC",
-    code: 70,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_SWCR: Op = Op {
-    name: "SWCR",
-    code: 71,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_STR: Op = Op {
-    name: "STR",
-    code: 72,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_STRLN: Op = Op {
-    name: "STRLN",
-    code: 73,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_OLED_CUSR: Op = Op {
-    name: "OLED_CUSR",
-    code: 74,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_OLED_PRNT: Op = Op {
-    name: "OLED_PRNT",
-    code: 75,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_OLED_UPDE: Op = Op {
-    name: "OLED_UPDE",
-    code: 76,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_OLED_CLR: Op = Op {
-    name: "OLED_CLR",
-    code: 77,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_OLED_REST: Op = Op {
-    name: "OLED_REST",
-    code: 78,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_OLED_LINE: Op = Op {
-    name: "OLED_LINE",
-    code: 79,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_OLED_RECT: Op = Op {
-    name: "OLED_RECT",
-    code: 80,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_OLED_CIRC: Op = Op {
-    name: "OLED_CIRC",
-    code: 81,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_BCLR: Op = Op {
-    name: "BCLR",
-    code: 82,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_SKIPP: Op = Op {
-    name: "SKIPP",
-    code: 83,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_GOTOP: Op = Op {
-    name: "GOTOP",
-    code: 84,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_SLEEP: Op = Op {
-    name: "SLEEP",
-    code: 85,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_RANDCHR: Op = Op {
-    name: "RANDCHR",
-    code: 86,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PUTS: Op = Op {
-    name: "PUTS",
-    code: 87,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_HIDTX: Op = Op {
-    name: "HIDTX",
-    code: 88,
-    len: 1,
-    is_virtual: false,
-};
-pub const OP_PUSHSTR: Op = Op {
-    name: "PUSHSTR",
-    code: 128,
-    len: 3,
-    is_virtual: true,
-};
-pub const OP_HCF: Op = Op {
-    name: "HCF",
-    code: 129,
-    len: 0,
-    is_virtual: true,
-};
-pub const OP_VMVER: Op = Op {
-    name: "VMVER",
-    code: 255,
-    len: 3,
-    is_virtual: false,
-};
+pub const OP_NOP: Op = Op { name: "NOP", code: 0, len: 1, is_virtual: false };
+pub const OP_PUSHC16: Op = Op { name: "PUSHC16", code: 1, len: 3, is_virtual: false };
+pub const OP_PUSHI: Op = Op { name: "PUSHI", code: 2, len: 3, is_virtual: false };
+pub const OP_PUSHR: Op = Op { name: "PUSHR", code: 3, len: 3, is_virtual: false };
+pub const OP_POPI: Op = Op { name: "POPI", code: 4, len: 3, is_virtual: false };
+pub const OP_POPR: Op = Op { name: "POPR", code: 5, len: 3, is_virtual: false };
+pub const OP_BRZ: Op = Op { name: "BRZ", code: 6, len: 3, is_virtual: false };
+pub const OP_JMP: Op = Op { name: "JMP", code: 7, len: 3, is_virtual: false };
+pub const OP_ALLOC: Op = Op { name: "ALLOC", code: 8, len: 3, is_virtual: false };
+pub const OP_CALL: Op = Op { name: "CALL", code: 9, len: 3, is_virtual: false };
+pub const OP_RET: Op = Op { name: "RET", code: 10, len: 3, is_virtual: false };
+pub const OP_HALT: Op = Op { name: "HALT", code: 11, len: 1, is_virtual: false };
+pub const OP_PUSH0: Op = Op { name: "PUSH0", code: 12, len: 1, is_virtual: false };
+pub const OP_PUSH1: Op = Op { name: "PUSH1", code: 13, len: 1, is_virtual: false };
+pub const OP_DROP: Op = Op { name: "DROP", code: 14, len: 1, is_virtual: false };
+pub const OP_DUP: Op = Op { name: "DUP", code: 15, len: 1, is_virtual: false };
+pub const OP_RANDINT: Op = Op { name: "RANDINT", code: 16, len: 1, is_virtual: false };
+pub const OP_RANDUINT: Op = Op { name: "RANDUINT", code: 17, len: 1, is_virtual: false };
+pub const OP_PUSHC32: Op = Op { name: "PUSHC32", code: 18, len: 5, is_virtual: false };
+pub const OP_PUSHC8: Op = Op { name: "PUSHC8", code: 19, len: 2, is_virtual: false };
+pub const OP_PEEK8: Op = Op { name: "PEEK8", code: 24, len: 1, is_virtual: false };
+pub const OP_PEEKU8: Op = Op { name: "PEEKU8", code: 25, len: 1, is_virtual: false };
+pub const OP_PEEK16: Op = Op { name: "PEEK16", code: 26, len: 1, is_virtual: false };
+pub const OP_PEEKU16: Op = Op { name: "PEEKU16", code: 27, len: 1, is_virtual: false };
+pub const OP_PEEK32: Op = Op { name: "PEEK32", code: 28, len: 1, is_virtual: false };
+pub const OP_POKE8: Op = Op { name: "POKE8", code: 29, len: 1, is_virtual: false };
+pub const OP_POKE16: Op = Op { name: "POKE16", code: 30, len: 1, is_virtual: false };
+pub const OP_POKE32: Op = Op { name: "POKE32", code: 31, len: 1, is_virtual: false };
+pub const OP_EQ: Op = Op { name: "EQ", code: 32, len: 1, is_virtual: false };
+pub const OP_NOTEQ: Op = Op { name: "NOTEQ", code: 33, len: 1, is_virtual: false };
+pub const OP_LT: Op = Op { name: "LT", code: 34, len: 1, is_virtual: false };
+pub const OP_LTE: Op = Op { name: "LTE", code: 35, len: 1, is_virtual: false };
+pub const OP_GT: Op = Op { name: "GT", code: 36, len: 1, is_virtual: false };
+pub const OP_GTE: Op = Op { name: "GTE", code: 37, len: 1, is_virtual: false };
+pub const OP_ADD: Op = Op { name: "ADD", code: 38, len: 1, is_virtual: false };
+pub const OP_SUB: Op = Op { name: "SUB", code: 39, len: 1, is_virtual: false };
+pub const OP_MULT: Op = Op { name: "MULT", code: 40, len: 1, is_virtual: false };
+pub const OP_DIV: Op = Op { name: "DIV", code: 41, len: 1, is_virtual: false };
+pub const OP_MOD: Op = Op { name: "MOD", code: 42, len: 1, is_virtual: false };
+pub const OP_POW: Op = Op { name: "POW", code: 43, len: 1, is_virtual: false };
+pub const OP_LSHIFT: Op = Op { name: "LSL", code: 44, len: 1, is_virtual: false };
+pub const OP_RSHIFT: Op = Op { name: "ASR", code: 45, len: 1, is_virtual: false };
+pub const OP_BITOR: Op = Op { name: "BITOR", code: 46, len: 1, is_virtual: false };
+pub const OP_BITXOR: Op = Op { name: "BITXOR", code: 47, len: 1, is_virtual: false };
+pub const OP_BITAND: Op = Op { name: "BITAND", code: 48, len: 1, is_virtual: false };
+pub const OP_LOGIAND: Op = Op { name: "LOGIAND", code: 49, len: 1, is_virtual: false };
+pub const OP_LOGIOR: Op = Op { name: "LOGIOR", code: 50, len: 1, is_virtual: false };
+pub const OP_ULT: Op = Op { name: "ULT", code: 51, len: 1, is_virtual: false };
+pub const OP_ULTE: Op = Op { name: "ULTE", code: 52, len: 1, is_virtual: false };
+pub const OP_UGT: Op = Op { name: "UGT", code: 53, len: 1, is_virtual: false };
+pub const OP_UGTE: Op = Op { name: "UGTE", code: 54, len: 1, is_virtual: false };
+pub const OP_UDIV: Op = Op { name: "UDIV", code: 55, len: 1, is_virtual: false };
+pub const OP_UMOD: Op = Op { name: "UMOD", code: 56, len: 1, is_virtual: false };
+pub const OP_LSR: Op = Op { name: "LSR", code: 57, len: 1, is_virtual: false };
+pub const OP_BITINV: Op = Op { name: "BITINV", code: 60, len: 1, is_virtual: false };
+pub const OP_LOGINOT: Op = Op { name: "LOGINOT", code: 61, len: 1, is_virtual: false };
+pub const OP_USUB: Op = Op { name: "USUB", code: 62, len: 1, is_virtual: false };
+pub const OP_DELAY: Op = Op { name: "DELAY", code: 64, len: 1, is_virtual: false };
+pub const OP_KDOWN: Op = Op { name: "KDOWN", code: 65, len: 1, is_virtual: false };
+pub const OP_KUP: Op = Op { name: "KUP", code: 66, len: 1, is_virtual: false };
+pub const OP_MSCL: Op = Op { name: "MSCL", code: 67, len: 1, is_virtual: false };
+pub const OP_MMOV: Op = Op { name: "MMOV", code: 68, len: 1, is_virtual: false };
+pub const OP_SWCF: Op = Op { name: "SWCF", code: 69, len: 1, is_virtual: false };
+pub const OP_SWCC: Op = Op { name: "SWCC", code: 70, len: 1, is_virtual: false };
+pub const OP_SWCR: Op = Op { name: "SWCR", code: 71, len: 1, is_virtual: false };
+pub const OP_STR: Op = Op { name: "STR", code: 72, len: 1, is_virtual: false };
+pub const OP_STRLN: Op = Op { name: "STRLN", code: 73, len: 1, is_virtual: false };
+pub const OP_OLED_CUSR: Op = Op { name: "OLED_CUSR", code: 74, len: 1, is_virtual: false };
+pub const OP_OLED_PRNT: Op = Op { name: "OLED_PRNT", code: 75, len: 1, is_virtual: false };
+pub const OP_OLED_UPDE: Op = Op { name: "OLED_UPDE", code: 76, len: 1, is_virtual: false };
+pub const OP_OLED_CLR: Op = Op { name: "OLED_CLR", code: 77, len: 1, is_virtual: false };
+pub const OP_OLED_REST: Op = Op { name: "OLED_REST", code: 78, len: 1, is_virtual: false };
+pub const OP_OLED_LINE: Op = Op { name: "OLED_LINE", code: 79, len: 1, is_virtual: false };
+pub const OP_OLED_RECT: Op = Op { name: "OLED_RECT", code: 80, len: 1, is_virtual: false };
+pub const OP_OLED_CIRC: Op = Op { name: "OLED_CIRC", code: 81, len: 1, is_virtual: false };
+pub const OP_BCLR: Op = Op { name: "BCLR", code: 82, len: 1, is_virtual: false };
+pub const OP_SKIPP: Op = Op { name: "SKIPP", code: 83, len: 1, is_virtual: false };
+pub const OP_GOTOP: Op = Op { name: "GOTOP", code: 84, len: 1, is_virtual: false };
+pub const OP_SLEEP: Op = Op { name: "SLEEP", code: 85, len: 1, is_virtual: false };
+pub const OP_RANDCHR: Op = Op { name: "RANDCHR", code: 86, len: 1, is_virtual: false };
+pub const OP_PUTS: Op = Op { name: "PUTS", code: 87, len: 1, is_virtual: false };
+pub const OP_HIDTX: Op = Op { name: "HIDTX", code: 88, len: 1, is_virtual: false };
+pub const OP_PUSHSTR: Op = Op { name: "PUSHSTR", code: 128, len: 3, is_virtual: true };
+pub const OP_HCF: Op = Op { name: "HCF", code: 129, len: 0, is_virtual: true };
+pub const OP_VMVER: Op = Op { name: "VMVER", code: 255, len: 3, is_virtual: false };
 
-pub static ALL_OPS: &[Op] = &[
-    OP_NOP,
-    OP_PUSHC16,
-    OP_PUSHI,
-    OP_PUSHR,
-    OP_POPI,
-    OP_POPR,
-    OP_BRZ,
-    OP_JMP,
-    OP_ALLOC,
-    OP_CALL,
-    OP_RET,
-    OP_HALT,
-    OP_PUSH0,
-    OP_PUSH1,
-    OP_DROP,
-    OP_DUP,
-    OP_RANDINT,
-    OP_RANDUINT,
-    OP_PUSHC32,
-    OP_PUSHC8,
-    OP_PEEK8,
-    OP_PEEKU8,
-    OP_PEEK16,
-    OP_PEEKU16,
-    OP_PEEK32,
-    OP_POKE8,
-    OP_POKE16,
-    OP_POKE32,
-    OP_EQ,
-    OP_NOTEQ,
-    OP_LT,
-    OP_LTE,
-    OP_GT,
-    OP_GTE,
-    OP_ADD,
-    OP_SUB,
-    OP_MULT,
-    OP_DIV,
-    OP_MOD,
-    OP_POW,
-    OP_LSHIFT,
-    OP_RSHIFT,
-    OP_BITOR,
-    OP_BITXOR,
-    OP_BITAND,
-    OP_LOGIAND,
-    OP_LOGIOR,
-    OP_ULT,
-    OP_ULTE,
-    OP_UGT,
-    OP_UGTE,
-    OP_UDIV,
-    OP_UMOD,
-    OP_LSR,
-    OP_BITINV,
-    OP_LOGINOT,
-    OP_USUB,
-    OP_DELAY,
-    OP_KDOWN,
-    OP_KUP,
-    OP_MSCL,
-    OP_MMOV,
-    OP_SWCF,
-    OP_SWCC,
-    OP_SWCR,
-    OP_STR,
-    OP_STRLN,
-    OP_OLED_CUSR,
-    OP_OLED_PRNT,
-    OP_OLED_UPDE,
-    OP_OLED_CLR,
-    OP_OLED_REST,
-    OP_OLED_LINE,
-    OP_OLED_RECT,
-    OP_OLED_CIRC,
-    OP_BCLR,
-    OP_SKIPP,
-    OP_GOTOP,
-    OP_SLEEP,
-    OP_RANDCHR,
-    OP_PUTS,
-    OP_HIDTX,
-    OP_PUSHSTR,
-    OP_HCF,
-    OP_VMVER,
-];
+pub static ALL_OPS: &[Op] = &[OP_NOP, OP_PUSHC16, OP_PUSHI, OP_PUSHR, OP_POPI, OP_POPR, OP_BRZ, OP_JMP, OP_ALLOC, OP_CALL, OP_RET, OP_HALT, OP_PUSH0, OP_PUSH1, OP_DROP, OP_DUP, OP_RANDINT, OP_RANDUINT, OP_PUSHC32, OP_PUSHC8, OP_PEEK8, OP_PEEKU8, OP_PEEK16, OP_PEEKU16, OP_PEEK32, OP_POKE8, OP_POKE16, OP_POKE32, OP_EQ, OP_NOTEQ, OP_LT, OP_LTE, OP_GT, OP_GTE, OP_ADD, OP_SUB, OP_MULT, OP_DIV, OP_MOD, OP_POW, OP_LSHIFT, OP_RSHIFT, OP_BITOR, OP_BITXOR, OP_BITAND, OP_LOGIAND, OP_LOGIOR, OP_ULT, OP_ULTE, OP_UGT, OP_UGTE, OP_UDIV, OP_UMOD, OP_LSR, OP_BITINV, OP_LOGINOT, OP_USUB, OP_DELAY, OP_KDOWN, OP_KUP, OP_MSCL, OP_MMOV, OP_SWCF, OP_SWCC, OP_SWCR, OP_STR, OP_STRLN, OP_OLED_CUSR, OP_OLED_PRNT, OP_OLED_UPDE, OP_OLED_CLR, OP_OLED_REST, OP_OLED_LINE, OP_OLED_RECT, OP_OLED_CIRC, OP_BCLR, OP_SKIPP, OP_GOTOP, OP_SLEEP, OP_RANDCHR, OP_PUTS, OP_HIDTX, OP_PUSHSTR, OP_HCF, OP_VMVER];
 
 pub const DSVM_VERSION: i64 = 2;
 pub const DSVM_FUNC_ARG_MAX_SIZE: i64 = 255;
@@ -815,192 +304,9 @@ pub const RV_IS_SCROLLLOCK_ON: &str = "_IS_SCROLLLOCK_ON";
 pub const RV_KBLED_BITFIELD: &str = "_KBLED_BITFIELD";
 
 /// Every `kw_*` value (`ds_kw_set`).
-pub static DS_KEYWORDS: &[&str] = &[
-    "$",
-    "//",
-    "ALT",
-    "APP",
-    "BACKSPACE",
-    "BCLR",
-    "BMOUSE",
-    "BREAK",
-    "CAPSLOCK",
-    "CHARJITTER",
-    "COMMAND",
-    "CONTINUE",
-    "CONTROL",
-    "CTRL",
-    "DEFAULTCHARDELAY",
-    "DEFAULTDELAY",
-    "DEFINE",
-    "DELAY",
-    "DELETE",
-    "DOWN",
-    "DOWNARROW",
-    "DP_SLEEP",
-    "ELSE",
-    "ELSE IF",
-    "END",
-    "END_FUN",
-    "END_FUNCTION",
-    "END_IF",
-    "END_REM",
-    "END_STRING",
-    "END_STRINGLN",
-    "END_WHILE",
-    "ENTER",
-    "ESC",
-    "ESCAPE",
-    "FALSE",
-    "FMOUSE",
-    "FUN",
-    "FUNCTION",
-    "GOTO_PROFILE",
-    "GUI",
-    "HALT",
-    "HANGEUL",
-    "HANJA",
-    "HENKAN",
-    "HIDTX",
-    "HIRAGANA",
-    "HOME",
-    "IF",
-    "INJECT_MOD",
-    "INSERT",
-    "KATAKANA",
-    "KATAKANAHIRAGANA",
-    "KEYDOWN",
-    "KEYUP",
-    "KPJPCOMMA",
-    "KP_0",
-    "KP_1",
-    "KP_2",
-    "KP_3",
-    "KP_4",
-    "KP_5",
-    "KP_6",
-    "KP_7",
-    "KP_8",
-    "KP_9",
-    "KP_ASTERISK",
-    "KP_DOT",
-    "KP_ENTER",
-    "KP_EQUAL",
-    "KP_MINUS",
-    "KP_PLUS",
-    "KP_SLASH",
-    "LBREAK",
-    "LEFT",
-    "LEFTARROW",
-    "LMOUSE",
-    "LOOP",
-    "LSR",
-    "MENU",
-    "MK_EJECT",
-    "MK_MUTE",
-    "MK_NEXT",
-    "MK_PP",
-    "MK_PREV",
-    "MK_STOP",
-    "MK_VOLDOWN",
-    "MK_VOLUP",
-    "MMOUSE",
-    "MOUSE_MOVE",
-    "MOUSE_SCROLL",
-    "MOUSE_WHEEL",
-    "MUHENKAN",
-    "NEXT_PROFILE",
-    "NUMLOCK",
-    "OLED_CIRCLE",
-    "OLED_CLEAR",
-    "OLED_CPRINT",
-    "OLED_CURSOR",
-    "OLED_LINE",
-    "OLED_LPRINT",
-    "OLED_OPTPRINT",
-    "OLED_PRINT",
-    "OLED_RECT",
-    "OLED_RESTORE",
-    "OLED_UPDATE",
-    "OPTION",
-    "PAGEDOWN",
-    "PAGEUP",
-    "PASS",
-    "PAUSE",
-    "PEEK16",
-    "PEEK32",
-    "PEEK8",
-    "PEEKU16",
-    "PEEKU8",
-    "POKE16",
-    "POKE32",
-    "POKE8",
-    "POWER",
-    "PREV_PROFILE",
-    "PRINTSCREEN",
-    "PUTS",
-    "RALT",
-    "RANDCHR",
-    "RANDINT",
-    "RANDOM_CHAR",
-    "RANDOM_LETTER",
-    "RANDOM_LOWERCASE_LETTER",
-    "RANDOM_NUMBER",
-    "RANDOM_SPECIAL",
-    "RANDOM_UPPERCASE_LETTER",
-    "RANDUINT",
-    "RCOMMAND",
-    "RCONTROL",
-    "RCTRL",
-    "REM",
-    "REM_BLOCK",
-    "REPEAT",
-    "RETURN",
-    "RIGHT",
-    "RIGHTARROW",
-    "RMOUSE",
-    "RO",
-    "ROPTION",
-    "RSHIFT",
-    "RWINDOWS",
-    "SCROLLLOCK",
-    "SHIFT",
-    "SKIP_PROFILE",
-    "SPACE",
-    "STRING",
-    "STRINGLN",
-    "STRINGLN_BLOCK",
-    "STRING_BLOCK",
-    "SWCOLOR",
-    "SWC_FILL",
-    "SWC_RESET",
-    "SWC_SET",
-    "TAB",
-    "THEN",
-    "TRUE",
-    "UDIV",
-    "UGT",
-    "UGTE",
-    "ULT",
-    "ULTE",
-    "UMOD",
-    "UP",
-    "UPARROW",
-    "VAR",
-    "WHILE",
-    "WINDOWS",
-    "YEN",
-    "ZENKAKUHANKAKU",
-    "_STR_PRINT_FORMAT",
-    "_STR_PRINT_PADDING",
-];
+pub static DS_KEYWORDS: &[&str] = &["$", "//", "ALT", "APP", "BACKSPACE", "BCLR", "BMOUSE", "BREAK", "CAPSLOCK", "CHARJITTER", "COMMAND", "CONTINUE", "CONTROL", "CTRL", "DEFAULTCHARDELAY", "DEFAULTDELAY", "DEFINE", "DELAY", "DELETE", "DOWN", "DOWNARROW", "DP_SLEEP", "ELSE", "ELSE IF", "END", "END_FUN", "END_FUNCTION", "END_IF", "END_REM", "END_STRING", "END_STRINGLN", "END_WHILE", "ENTER", "ESC", "ESCAPE", "FALSE", "FMOUSE", "FUN", "FUNCTION", "GOTO_PROFILE", "GUI", "HALT", "HANGEUL", "HANJA", "HENKAN", "HIDTX", "HIRAGANA", "HOME", "IF", "INJECT_MOD", "INSERT", "KATAKANA", "KATAKANAHIRAGANA", "KEYDOWN", "KEYUP", "KPJPCOMMA", "KP_0", "KP_1", "KP_2", "KP_3", "KP_4", "KP_5", "KP_6", "KP_7", "KP_8", "KP_9", "KP_ASTERISK", "KP_DOT", "KP_ENTER", "KP_EQUAL", "KP_MINUS", "KP_PLUS", "KP_SLASH", "LBREAK", "LEFT", "LEFTARROW", "LMOUSE", "LOOP", "LSR", "MENU", "MK_EJECT", "MK_MUTE", "MK_NEXT", "MK_PP", "MK_PREV", "MK_STOP", "MK_VOLDOWN", "MK_VOLUP", "MMOUSE", "MOUSE_MOVE", "MOUSE_SCROLL", "MOUSE_WHEEL", "MUHENKAN", "NEXT_PROFILE", "NUMLOCK", "OLED_CIRCLE", "OLED_CLEAR", "OLED_CPRINT", "OLED_CURSOR", "OLED_LINE", "OLED_LPRINT", "OLED_OPTPRINT", "OLED_PRINT", "OLED_RECT", "OLED_RESTORE", "OLED_UPDATE", "OPTION", "PAGEDOWN", "PAGEUP", "PASS", "PAUSE", "PEEK16", "PEEK32", "PEEK8", "PEEKU16", "PEEKU8", "POKE16", "POKE32", "POKE8", "POWER", "PREV_PROFILE", "PRINTSCREEN", "PUTS", "RALT", "RANDCHR", "RANDINT", "RANDOM_CHAR", "RANDOM_LETTER", "RANDOM_LOWERCASE_LETTER", "RANDOM_NUMBER", "RANDOM_SPECIAL", "RANDOM_UPPERCASE_LETTER", "RANDUINT", "RCOMMAND", "RCONTROL", "RCTRL", "REM", "REM_BLOCK", "REPEAT", "RETURN", "RIGHT", "RIGHTARROW", "RMOUSE", "RO", "ROPTION", "RSHIFT", "RWINDOWS", "SCROLLLOCK", "SHIFT", "SKIP_PROFILE", "SPACE", "STRING", "STRINGLN", "STRINGLN_BLOCK", "STRING_BLOCK", "SWCOLOR", "SWC_FILL", "SWC_RESET", "SWC_SET", "TAB", "THEN", "TRUE", "UDIV", "UGT", "UGTE", "ULT", "ULTE", "UMOD", "UP", "UPARROW", "VAR", "WHILE", "WINDOWS", "YEN", "ZENKAKUHANKAKU", "_STR_PRINT_FORMAT", "_STR_PRINT_PADDING"];
 /// Python hard keywords (`keyword.kwlist`, Python 3.13).
-pub static PY_KEYWORDS: &[&str] = &[
-    "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
-    "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import",
-    "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while",
-    "with", "yield",
-];
+pub static PY_KEYWORDS: &[&str] = &["False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"];
 
 /// `ds_hid_keyname_dict`: name, key code, key type.
 pub static HID_KEYS: &[(&str, i64, i64)] = &[
@@ -1198,8 +504,10 @@ pub static DS_STR_FUNC_LOOKUP: &[(&str, Op, usize, bool)] = &[
 ];
 
 /// `ds_keypress_func_lookup`: name, opcode, argument count, has return value.
-pub static DS_KEYPRESS_FUNC_LOOKUP: &[(&str, Op, usize, bool)] =
-    &[("KEYDOWN", OP_KDOWN, 1, false), ("KEYUP", OP_KUP, 1, false)];
+pub static DS_KEYPRESS_FUNC_LOOKUP: &[(&str, Op, usize, bool)] = &[
+    ("KEYDOWN", OP_KDOWN, 1, false),
+    ("KEYUP", OP_KUP, 1, false),
+];
 
 /// `ds_builtin_func_lookup`: name, opcode, argument count, has return value.
 pub static DS_BUILTIN_FUNC_LOOKUP: &[(&str, Op, usize, bool)] = &[
@@ -1268,30 +576,6 @@ pub static DEFAULT_DEFINES: &[(&str, &str)] = &[
     ("SWCOLOR", "SWC_SET 0"),
 ];
 
-pub const VALID_COMBO_CHARS: &str =
-    "!\"#$%&'()*+,-./0123456789:;<=>?@[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+pub const VALID_COMBO_CHARS: &str = "!\"#$%&'()*+,-./0123456789:;<=>?@[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
 /// `arith_lookup` in dsvm_make_bytecode.py: Python AST operator class name to opcode.
-pub static ARITH_LOOKUP: &[(&str, Op)] = &[
-    ("Eq", OP_EQ),
-    ("NotEq", OP_NOTEQ),
-    ("Lt", OP_LT),
-    ("LtE", OP_LTE),
-    ("Gt", OP_GT),
-    ("GtE", OP_GTE),
-    ("Add", OP_ADD),
-    ("Sub", OP_SUB),
-    ("Mult", OP_MULT),
-    ("Div", OP_DIV),
-    ("Mod", OP_MOD),
-    ("Pow", OP_POW),
-    ("LShift", OP_LSHIFT),
-    ("RShift", OP_RSHIFT),
-    ("BitOr", OP_BITOR),
-    ("BitAnd", OP_BITAND),
-    ("BitXor", OP_BITXOR),
-    ("And", OP_LOGIAND),
-    ("Or", OP_LOGIOR),
-    ("Invert", OP_BITINV),
-    ("Not", OP_LOGINOT),
-    ("USub", OP_USUB),
-];
+pub static ARITH_LOOKUP: &[(&str, Op)] = &[("Eq", OP_EQ), ("NotEq", OP_NOTEQ), ("Lt", OP_LT), ("LtE", OP_LTE), ("Gt", OP_GT), ("GtE", OP_GTE), ("Add", OP_ADD), ("Sub", OP_SUB), ("Mult", OP_MULT), ("Div", OP_DIV), ("Mod", OP_MOD), ("Pow", OP_POW), ("LShift", OP_LSHIFT), ("RShift", OP_RSHIFT), ("BitOr", OP_BITOR), ("BitAnd", OP_BITAND), ("BitXor", OP_BITXOR), ("And", OP_LOGIAND), ("Or", OP_LOGIOR), ("Invert", OP_BITINV), ("Not", OP_LOGINOT), ("USub", OP_USUB)];

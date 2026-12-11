@@ -221,7 +221,8 @@ fn pack(op: Op, v: &BigInt) -> Result<Vec<u8>, String> {
     }
 }
 
-pub fn assemble(mut p: Program) -> Result<Vec<u8>, String> {
+/// Assembled bytecode and the number of user global variables it uses.
+pub fn assemble(mut p: Program) -> Result<(Vec<u8>, usize), String> {
     // replace_dummy_with_drop
     let dummy = |list: &mut Vec<Inst>| {
         for i in list.iter_mut() {
@@ -395,5 +396,5 @@ pub fn assemble(mut p: Program) -> Result<Vec<u8>, String> {
             out.len()
         ));
     }
-    Ok(out)
+    Ok((out, globals.len()))
 }

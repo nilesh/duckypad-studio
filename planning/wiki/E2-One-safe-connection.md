@@ -43,11 +43,11 @@ stateDiagram-v2
 
 | Story | Title | Status |
 | --- | --- | --- |
-| DPS-020 | Device actor that owns the HID handle | Draft |
-| DPS-021 | Connection state machine with hot-plug polling | Draft |
-| DPS-022 | BUSY backoff and reply timeouts | Draft |
-| DPS-023 | Software reset, wait, and re-enumerate by serial | Draft |
-| DPS-024 | Exclusive leases for file access | Draft |
-| DPS-025 | Firmware range check and read-only mode | Draft |
+| DPS-020 | Device actor that owns the HID handle | Ready |
+| DPS-021 | Connection state machine with hot-plug polling | Ready |
+| DPS-022 | BUSY backoff and reply timeouts | Ready |
+| DPS-023 | Software reset, wait, and re-enumerate by serial | Ready |
+| DPS-024 | Exclusive leases for file access | Ready |
+| DPS-025 | Firmware range check and read-only mode | Ready |
 
 Issue numbers are added when the issues are created (`planning/publish.sh`).

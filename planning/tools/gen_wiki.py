@@ -10,6 +10,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("stories", ROOT / "stories.py")
 data = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(data)
+_rd_spec = importlib.util.spec_from_file_location("ready_details", ROOT / "ready_details.py")
+_rd = importlib.util.module_from_spec(_rd_spec)
+_rd_spec.loader.exec_module(_rd)
+for _s in data.STORIES:
+    if _s["id"] in _rd.READY:
+        _s["status"] = "Ready"
 
 # Architecture groups used by the sidebar, following the design doc's layers.
 GROUPS = [

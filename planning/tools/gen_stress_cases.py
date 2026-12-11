@@ -246,5 +246,18 @@ for name, src in HAND.items():
     cases.append({"name": f"hand/{name}", "mode": "file", "source": src})
     cases.append({"name": f"hand-key/{name}", "mode": "key", "source": src, "allow_abort": True, "dont_repeat": name.startswith("s")})
 
+IMPORTS = [
+    ("stdlib_max", "USE_STDLIB\nVAR m = MAX(3, 5)\nSTRING $m\n", None),
+    ("stdlib_twice", "USE_STDLIB\nUSE_STDLIB\nWAITKEY(1)\nWAIT_NOKEY()\n", None),
+    ("stdlib_unused", "USE_STDLIB\nSTRING hi\n", None),
+    ("uh_func", "USE_UH\nhello()\n", "FUN hello()\nSTRING hi\nEND_FUN\n"),
+    ("uh_missing", "USE_UH\nSTRING x\n", None),
+    ("uh_define", "USE_UH\nSTRING WHO says hi\n", "DEFINE WHO Nilesh\nVAR shared = 3\n"),
+    ("both", "USE_STDLIB\nUSE_UH\nVAR z = ABS(0 - 4)\nshout()\nMEMSET(0xF400, 0, 4)\n", "DEFINE WHO Nilesh\nFUN shout()\nSTRING WHO\nEND_FUN\n"),
+    ("uh_crlf", "USE_UH\nhello()\n", "FUN hello()\r\nSTRING crlf\r\nEND_FUN\r\n"),
+]
+for name, src, uh in IMPORTS:
+    cases.append({"name": f"imports/{name}", "mode": "key", "source": src, "imports": True, "user_header": uh})
+
 json.dump(cases, open(sys.argv[1], "w"), indent=1, ensure_ascii=False)
 print(len(cases), "cases")

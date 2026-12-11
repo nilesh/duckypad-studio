@@ -20,13 +20,24 @@ import dsvm_common  # noqa: E402
 import dsvm_make_bytecode  # noqa: E402
 
 
-def compile_lines(lines):
+import dsvm_preprocessor  # noqa: E402
+
+STDLIB = (ROOT / "vendor/upstream/DPDS-Standard-Library/releases/duckypad_stdlib_latest.txt").read_text(encoding="utf-8").splitlines()
+
+
+def imports_for(user_header):
+    """What duckypad_config.py passes: {USE_UH: header lines, USE_STDLIB: stdlib lines}."""
+    uh = [l.rstrip("\r\n") for l in user_header.splitlines(keepends=True)] if user_header else []
+    return dsvm_preprocessor.preprocess_import_str_dict({"USE_UH": uh, "USE_STDLIB": STDLIB})
+
+
+def compile_lines(lines, imports=None):
     objs = [dsvm_common.ds_line(l, i + 1) for i, l in enumerate(lines)]
     # Exceptions report global_context_dict['latest_orig_ds_lnum_sf1'], which
     # survives from the previous compile. Reset it so those cases record 0.
     dsvm_make_bytecode.global_context_dict = {}
     with contextlib.redirect_stdout(io.StringIO()):
-        r = dsvm_make_bytecode.make_dsb_no_exception(objs)
+        r = dsvm_make_bytecode.make_dsb_no_exception(objs, import_name_to_line_obj_dict=imports)
     if r.is_success:
         return {"ok": r.bin_array.hex()}
     return {"error_line": r.error_line_number_starting_from_1 or 0, "error": r.error_comment}
@@ -37,14 +48,22 @@ def file_case(name, text):
     return {"name": name, "mode": "file", "source": text, **compile_lines(lines)}
 
 
-def key_case(name, text, ab, dr):
+def key_case(name, text, ab, dr, imports=False, user_header=None):
     lines = []
     if ab:
         lines.append("$_ALLOW_ABORT = 1")
     if dr:
         lines.append("$_DONT_REPEAT = 1")
     lines += text.lstrip(" \t").split("\n")
-    return {"name": name, "mode": "key", "allow_abort": ab, "dont_repeat": dr, "source": text, **compile_lines(lines)}
+    imp = None
+    if imports:
+        with contextlib.redirect_stdout(io.StringIO()):
+            imp = imports_for(user_header)
+    case = {"name": name, "mode": "key", "allow_abort": ab, "dont_repeat": dr, "source": text, **compile_lines(lines, imp)}
+    if imports:
+        case["imports"] = True
+        case["user_header"] = user_header
+    return case
 
 
 def card_cases(root, rel_base):
@@ -78,7 +97,8 @@ def main():
     elif "--cases" in args:
         for c in json.loads(pathlib.Path(args[args.index("--cases") + 1]).read_text()):
             if c.get("mode") == "key":
-                cases.append(key_case(c["name"], c["source"], c.get("allow_abort", False), c.get("dont_repeat", False)))
+                cases.append(key_case(c["name"], c["source"], c.get("allow_abort", False), c.get("dont_repeat", False),
+                                      c.get("imports", False), c.get("user_header")))
             else:
                 cases.append(file_case(c["name"], c["source"]))
     else:

@@ -8,7 +8,7 @@
     clippy::panic
 )]
 
-use dp_script::{KeyFlags, compile, compile_key};
+use dp_script::{ImportSources, KeyFlags, compile, compile_key};
 
 fn run(path: &str) -> (usize, Vec<String>) {
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
@@ -17,6 +17,10 @@ fn run(path: &str) -> (usize, Vec<String>) {
     for c in &cases {
         let name = c["name"].as_str().unwrap();
         let src = c["source"].as_str().unwrap();
+        let imports = c["imports"]
+            .as_bool()
+            .unwrap_or(false)
+            .then(|| ImportSources::configurator(c["user_header"].as_str()));
         let got = if c["mode"] == "key" {
             compile_key(
                 src,
@@ -24,7 +28,7 @@ fn run(path: &str) -> (usize, Vec<String>) {
                     allow_abort: c["allow_abort"].as_bool().unwrap_or(false),
                     dont_repeat: c["dont_repeat"].as_bool().unwrap_or(false),
                 },
-                None,
+                imports.as_ref(),
             )
         } else {
             compile(src)

@@ -34,16 +34,16 @@ flowchart LR
 
 | Story | Title | Status |
 | --- | --- | --- |
-| DPS-040 | Generate the opcode table from dsvm_common.py and check it in CI | Draft |
-| DPS-041 | Preprocessor | Draft |
-| DPS-042 | Line rewriter and statement parser | Draft |
-| DPS-043 | Expression parser with Python precedence | Draft |
-| DPS-044 | Scoping: globals, locals, reserved variables | Draft |
-| DPS-045 | Optimiser: constant folding and dead-function removal | Draft |
-| DPS-046 | Code generator | Draft |
-| DPS-047 | Diagnostics with line and column | Draft |
-| DPS-048 | Bundle a pinned standard library | Draft |
-| DPS-049 | Differential test harness with generated expressions | Draft |
-| DPS-050 | Lints: typing too fast, secrets in STRING lines | Draft |
+| DPS-040 | Generate the opcode table from dsvm_common.py and check it in CI | Ready |
+| DPS-041 | Preprocessor | Ready |
+| DPS-042 | Line rewriter and statement parser | Ready |
+| DPS-043 | Expression parser with Python precedence | Ready |
+| DPS-044 | Scoping: globals, locals, reserved variables | Ready |
+| DPS-045 | Optimiser: constant folding and dead-function removal | Ready |
+| DPS-046 | Code generator | Ready |
+| DPS-047 | Diagnostics with line and column | Ready |
+| DPS-048 | Bundle a pinned standard library | Ready |
+| DPS-049 | Differential test harness with generated expressions | Ready |
+| DPS-050 | Lints: typing too fast, secrets in STRING lines | Ready |
 
 Issue numbers are added when the issues are created (`planning/publish.sh`).

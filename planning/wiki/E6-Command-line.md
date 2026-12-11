@@ -34,10 +34,10 @@ flowchart LR
 
 | Story | Title | Status |
 | --- | --- | --- |
-| DPS-070 | dp-cli info and goto-profile | Draft |
-| DPS-071 | dp-cli dump and diff | Draft |
-| DPS-072 | dp-cli compile | Draft |
-| DPS-073 | dp-cli push with backup, plan and confirmation | Draft |
-| DPS-074 | Hardware test scenarios | Draft |
+| DPS-070 | dp-cli info and goto-profile | Ready |
+| DPS-071 | dp-cli dump and diff | Ready |
+| DPS-072 | dp-cli compile | Ready |
+| DPS-073 | dp-cli push with backup, plan and confirmation | Ready |
+| DPS-074 | Hardware test scenarios | Ready |
 
 Issue numbers are added when the issues are created (`planning/publish.sh`).

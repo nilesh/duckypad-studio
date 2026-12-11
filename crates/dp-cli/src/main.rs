@@ -51,6 +51,28 @@ enum Command {
         /// Allow the plan to delete whole profile folders.
         #[arg(long)]
         allow_folder_delete: bool,
+        /// Write the folder's .dsb files as they are instead of recompiling.
+        #[arg(long)]
+        no_compile: bool,
+    },
+    /// Compile a duckyScript file to bytecode (DSVM 2). Offline.
+    Compile {
+        input: PathBuf,
+        /// Write the bytecode here.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Compile as a key script (configurator prologue, USE_STDLIB/USE_UH).
+        #[arg(long)]
+        key: bool,
+        /// Key option "press any key to abort" (with --key).
+        #[arg(long)]
+        allow_abort: bool,
+        /// Key option "don't repeat" (with --key).
+        #[arg(long)]
+        dont_repeat: bool,
+        /// user_header.txt for USE_UH (with --key).
+        #[arg(long)]
+        user_header: Option<PathBuf>,
     },
     /// List backups of the connected device.
     Backups {
@@ -129,6 +151,58 @@ fn run(
             let plan = dp_sync::plan(&Card::from_dir(a)?, &Card::from_dir(b)?);
             print_plan(out, &plan)?;
             return Ok(ExitCode::SUCCESS);
+        }
+        Command::Compile {
+            input,
+            out: dest,
+            key,
+            allow_abort,
+            dont_repeat,
+            user_header,
+        } => {
+            let src = std::fs::read_to_string(input)?;
+            let result = if *key {
+                let header = match user_header {
+                    Some(p) => Some(std::fs::read_to_string(p)?),
+                    None => None,
+                };
+                let imports = dp_script::ImportSources::configurator(header.as_deref());
+                dp_script::compile_key_detailed(
+                    &src,
+                    dp_script::KeyFlags {
+                        allow_abort: *allow_abort,
+                        dont_repeat: *dont_repeat,
+                    },
+                    Some(&imports),
+                )
+            } else {
+                dp_script::compile(&src).map(|bytes| dp_script::Compiled {
+                    bytes,
+                    user_globals: 0,
+                })
+            };
+            for l in dp_script::lint(&src) {
+                writeln!(out, "line {}: {:?}: {}", l.line, l.level, l.message)?;
+            }
+            match result {
+                Ok(c) => {
+                    for l in dp_script::check_2020_limits(&c) {
+                        writeln!(out, "{:?}: {}", l.level, l.message)?;
+                    }
+                    writeln!(out, "{} bytes", c.bytes.len())?;
+                    if let Some(p) = dest {
+                        std::fs::write(p, &c.bytes)?;
+                    }
+                    return Ok(ExitCode::SUCCESS);
+                }
+                Err(e) => {
+                    writeln!(out, "error on line {}: {}", e.line, e.message)?;
+                    if !e.line_str.is_empty() {
+                        writeln!(out, "    {}", e.line_str)?;
+                    }
+                    return Ok(ExitCode::FAILURE);
+                }
+            }
         }
         Command::Validate { dir } => {
             let problems = Card::from_dir(dir)?.validate();
@@ -238,9 +312,16 @@ fn run(
             dir,
             yes,
             allow_folder_delete,
+            no_compile,
         } => {
             let store = store(cli.backups)?;
-            let target = Card::from_dir(&dir)?;
+            let mut target = Card::from_dir(&dir)?;
+            if !no_compile && let Err(problems) = dp_sync::compile_card(&mut target) {
+                for p in &problems {
+                    writeln!(out, "error: {p}")?;
+                }
+                return Err("scripts do not compile; nothing was written".into());
+            }
             let errors: Vec<String> = target
                 .validate()
                 .into_iter()
@@ -350,7 +431,7 @@ fn run(
             dp_sync::resume(&handle, &backup, journal, &mut |_| {})?;
             writeln!(out, "Saved and verified.")?;
         }
-        Command::Diff { .. } | Command::Validate { .. } => {}
+        Command::Diff { .. } | Command::Validate { .. } | Command::Compile { .. } => {}
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -503,6 +584,79 @@ mod tests {
         let (r, out) = exec(&d, &["validate", tmp.path().to_str().unwrap()], "");
         assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("Photosh"), "{out}");
+    }
+
+    #[test]
+    fn compile_offline() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("k.txt");
+        let dst = tmp.path().join("k.dsb");
+        std::fs::write(&src, "STRING hello\n").unwrap();
+        let d = device();
+        let (r, out) = exec(
+            &d,
+            &[
+                "compile",
+                src.to_str().unwrap(),
+                "--out",
+                dst.to_str().unwrap(),
+            ],
+            "",
+        );
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
+        assert!(out.contains("bytes"), "{out}");
+        assert_eq!(
+            std::fs::read(&dst).unwrap(),
+            dp_script::compile("STRING hello\n").unwrap()
+        );
+        std::fs::write(&src, "IF 1\n").unwrap();
+        let (r, out) = exec(&d, &["compile", src.to_str().unwrap()], "");
+        assert_eq!(r.unwrap(), ExitCode::FAILURE);
+        assert!(out.contains("Missing END_IF"), "{out}");
+    }
+
+    #[test]
+    fn push_recompiles_scripts() {
+        let d = device();
+        let tmp = tempfile::tempdir().unwrap();
+        let b = tmp.path().join("b");
+        let c = tmp.path().join("card");
+        exec(
+            &d,
+            &[
+                "--backups",
+                b.to_str().unwrap(),
+                "dump",
+                "--out",
+                c.to_str().unwrap(),
+            ],
+            "",
+        )
+        .0
+        .unwrap();
+        std::fs::write(c.join("profile_A/key2.txt"), "STRING new\n").unwrap();
+        let (r, out) = exec(
+            &d,
+            &[
+                "--backups",
+                b.to_str().unwrap(),
+                "push",
+                "--yes",
+                c.to_str().unwrap(),
+            ],
+            "",
+        );
+        r.unwrap();
+        assert!(out.contains("/profile_A/key2.dsb"), "{out}");
+        assert_eq!(
+            d.state().files["/profile_A/key2.dsb"],
+            dp_script::compile_key(
+                "STRING new\n",
+                dp_script::KeyFlags::default(),
+                Some(&dp_script::ImportSources::configurator(None))
+            )
+            .unwrap()
+        );
     }
 
     #[test]
