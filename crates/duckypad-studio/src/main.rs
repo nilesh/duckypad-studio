@@ -9,7 +9,8 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::*;
 
-const SAMPLE: &str = "// duckyPad Studio spike\nVAR count = 0\nSTRING Hello from duckyPad Studio $count\nENTER\n";
+const SAMPLE: &str =
+    "// duckyPad Studio spike\nVAR count = 0\nSTRING Hello from duckyPad Studio $count\nENTER\n";
 
 struct Spike {
     editor: Entity<EditorState>,
@@ -80,7 +81,9 @@ fn main() {
                 }),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Spike::new(window, cx)))
-                .detach_and_log_err(cx);
+            gpui_kit::open_window(options, cx, |window, cx| {
+                cx.new(|cx| Spike::new(window, cx))
+            })
+            .detach_and_log_err(cx);
         });
 }

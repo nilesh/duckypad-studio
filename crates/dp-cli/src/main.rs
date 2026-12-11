@@ -496,12 +496,12 @@ mod tests {
     fn info_and_goto() {
         let d = device();
         let (r, out) = exec(&d, &["info"], "");
-        r.unwrap();
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("serial:    78426107"), "{out}");
         assert!(out.contains("firmware:  3.0.4"));
-        exec(&d, &["goto", "B"], "").0.unwrap();
+        assert_eq!(exec(&d, &["goto", "B"], "").0.unwrap(), ExitCode::SUCCESS);
         assert_eq!(d.state().current_profile, 2);
-        exec(&d, &["goto", "1"], "").0.unwrap();
+        assert_eq!(exec(&d, &["goto", "1"], "").0.unwrap(), ExitCode::SUCCESS);
         assert_eq!(d.state().current_profile, 1);
     }
 
@@ -514,7 +514,7 @@ mod tests {
         let b = backups.to_str().unwrap();
         let c = card_dir.to_str().unwrap();
         let (r, out) = exec(&d, &["--backups", b, "dump", "--out", c], "");
-        r.unwrap();
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("Backup:"), "{out}");
         assert!(!d.state().file_access_mode, "device restarted after dump");
 
@@ -529,7 +529,7 @@ mod tests {
         assert_eq!(d.state().files["/profile_A/config.txt"], b"z1 X\n");
         // Answer "y".
         let (r, out) = exec(&d, &["--backups", b, "push", c], "y\n");
-        r.unwrap();
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("Saved and verified"), "{out}");
         assert_eq!(d.state().files["/profile_A/config.txt"], b"z1 Y\n");
         let (_, out) = exec(&d, &["--backups", b, "backups"], "");
@@ -542,19 +542,22 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let b = tmp.path().join("b");
         let c = tmp.path().join("card");
-        exec(
-            &d,
-            &[
-                "--backups",
-                b.to_str().unwrap(),
-                "dump",
-                "--out",
-                c.to_str().unwrap(),
-            ],
-            "",
-        )
-        .0
-        .unwrap();
+        assert_eq!(
+            exec(
+                &d,
+                &[
+                    "--backups",
+                    b.to_str().unwrap(),
+                    "dump",
+                    "--out",
+                    c.to_str().unwrap(),
+                ],
+                "",
+            )
+            .0
+            .unwrap(),
+            ExitCode::SUCCESS
+        );
         std::fs::remove_dir_all(c.join("profile_B")).unwrap();
         std::fs::write(c.join("profile_info.txt"), "1 A\n").unwrap();
         let (r, out) = exec(
@@ -621,19 +624,22 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let b = tmp.path().join("b");
         let c = tmp.path().join("card");
-        exec(
-            &d,
-            &[
-                "--backups",
-                b.to_str().unwrap(),
-                "dump",
-                "--out",
-                c.to_str().unwrap(),
-            ],
-            "",
-        )
-        .0
-        .unwrap();
+        assert_eq!(
+            exec(
+                &d,
+                &[
+                    "--backups",
+                    b.to_str().unwrap(),
+                    "dump",
+                    "--out",
+                    c.to_str().unwrap(),
+                ],
+                "",
+            )
+            .0
+            .unwrap(),
+            ExitCode::SUCCESS
+        );
         std::fs::write(c.join("profile_A/key2.txt"), "STRING new\n").unwrap();
         let (r, out) = exec(
             &d,
@@ -646,7 +652,7 @@ mod tests {
             ],
             "",
         );
-        r.unwrap();
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("/profile_A/key2.dsb"), "{out}");
         assert_eq!(
             d.state().files["/profile_A/key2.dsb"],

@@ -5,15 +5,12 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
 
 [[bin]]
 name = "duckypad-studio"
 path = "src/main.rs"
-
-[features]
-default = []
-# In-process UI driver for screenshots and scripted input (debug builds only).
-driver = ["gpui-kit/driver"]
 
 [dependencies]
 dp-script.workspace = true
