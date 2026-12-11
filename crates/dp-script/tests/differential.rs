@@ -79,6 +79,21 @@ fn vendored_corpus_is_byte_identical() {
     );
 }
 
+#[test]
+fn stress_corpus_is_byte_identical() {
+    let (n, failures) = run(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/stress.json"
+    ));
+    assert!(n > 1000);
+    assert!(
+        failures.is_empty(),
+        "{} of {n} differ:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
 /// Extra corpora kept out of git (a real card dump, generated cases).
 /// Run: `DP_COMPILER_FIXTURES=/path/a.json cargo test -p dp-script -- --ignored`
 #[test]

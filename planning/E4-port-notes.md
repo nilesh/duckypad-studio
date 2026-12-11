@@ -63,6 +63,11 @@ line numbers should match).
   PUSH0/PUSH1; ALLOC removed when the function has no locals.
 - `MAX_BIN_SIZE` 60,911 check (reference). The 2020 limit (57,344) is checked separately (DEC-002).
 
+## Reference bugs we match
+
+- `%` folding calls `math.fmod` without importing math: every constant % constant fails (DEC-008).
+- Exception errors report a stale line from the previous compile; fixtures reset it to 0.
+
 ## Known divergences we accept (document in DECISIONS)
 
 - Integer `/` folding with operands above 2^53 uses exact truncation, not float rounding.

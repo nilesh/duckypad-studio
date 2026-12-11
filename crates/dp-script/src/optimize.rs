@@ -244,14 +244,14 @@ fn apply_bin(op: BinOpKind, a: &BigInt, b: &BigInt) -> Result<Option<BigInt>, St
             }
         }
         BinOpKind::Mod => {
-            // int(math.fmod(a, b)): converts to float first.
-            let (Some(x), Some(y)) = (to_f64(a), to_f64(b)) else {
-                return Ok(None); // OverflowError
-            };
-            if y == 0.0 {
-                return Err("math domain error".into());
-            }
-            BigInt::from(float_to_int(x % y))
+            // The reference folds `%` with `int(math.fmod(a, b))`, but
+            // dsvm_optimizer.py never imports `math`, so every constant `%`
+            // constant raises NameError and the compile fails (DEC-008). The
+            // official configurator has the same code, so it fails there too.
+            return Err(
+                "constant % constant is not supported by the duckyScript compiler; write the result instead"
+                    .into(),
+            );
         }
         BinOpKind::MatMult => return Ok(None),
     };
@@ -317,8 +317,14 @@ mod tests {
         );
         assert_eq!(folded("x = (0 - 7) / 2").unwrap(), int(-3));
         assert_eq!(folded("x = (0 - 7) // 2").unwrap(), int(-3));
-        assert_eq!(folded("x = (0 - 7) % 3").unwrap(), int(-1));
-        assert!(folded("x = 1 % 0").is_err(), "fmod by zero raises");
+        assert!(
+            folded("x = (0 - 7) % 3").is_err(),
+            "reference NameError, DEC-008"
+        );
+        assert!(
+            matches!(folded("x = a % 3").unwrap(), Expr::BinOp(..)),
+            "only constants fold"
+        );
         assert!(
             matches!(folded("x = 1 / 0").unwrap(), Expr::BinOp(..)),
             "left for run time"

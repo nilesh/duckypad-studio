@@ -81,6 +81,7 @@ fn tokenize(source: &str) -> Result<Vec<Token>, ParseError> {
     let mut toks = Vec::new();
     let mut indents: Vec<usize> = vec![0];
     let mut depth = 0usize;
+    let mut open_lines: Vec<usize> = Vec::new();
     let mut at_line_start = true;
     loop {
         if at_line_start && depth == 0 {
@@ -226,12 +227,16 @@ fn tokenize(source: &str) -> Result<Vec<Token>, ParseError> {
                     return Err(perr(lx.line, "invalid syntax", &lx.lines));
                 }
                 match *op {
-                    "(" | "[" | "{" => depth += 1,
+                    "(" | "[" | "{" => {
+                        depth += 1;
+                        open_lines.push(lx.line);
+                    }
                     ")" | "]" | "}" => {
                         if depth == 0 {
                             return Err(perr(lx.line, format!("unmatched '{op}'"), &lx.lines));
                         }
                         depth -= 1;
+                        open_lines.pop();
                     }
                     _ => {}
                 }
@@ -244,7 +249,9 @@ fn tokenize(source: &str) -> Result<Vec<Token>, ParseError> {
         }
     }
     if depth != 0 {
-        return Err(perr(lx.line, "'(' was never closed", &lx.lines));
+        // Python reports the line of the bracket that was never closed.
+        let line = open_lines.last().copied().unwrap_or(lx.line);
+        return Err(perr(line, "'(' was never closed", &lx.lines));
     }
     if !matches!(toks.last().map(|t| &t.tok), Some(Tok::Newline) | None) {
         toks.push(Token {

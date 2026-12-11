@@ -11,6 +11,7 @@ Accepted decisions for duckyPad Studio. The design document's proposed decisions
 | DEC-005 | 2026-12-12 | Line-preserving `config.txt` model | Accepted |
 | DEC-006 | 2026-12-12 | Fetch `user_header.txt` during a dump | Accepted (configurator bug) |
 | DEC-007 | 2026-12-12 | Stack epic branches while GitHub write access is blocked | Accepted, temporary |
+| DEC-008 | 2026-12-12 | Match the reference compiler where it fails, including its `%` folding bug | Accepted |
 
 ## DEC-001: Non-exclusive HID open, no privileged helper
 
@@ -51,3 +52,12 @@ The official dump appends `('', 'profile_info.txt', 'user_header.txt')` as one t
 GitHub writes from this environment are refused until the Claude GitHub App is installed. Until then each epic branch is cut from the previous epic branch (E0, then E1, then E3, and so on) and delivered to Nilesh's Mac as a git bundle. When access works, the branches are pushed and the PRs are opened in order against `dev`.
 
 E0 alone has no crate, and an empty Cargo workspace does not build, so E0 has no PR of its own: the first PR is `epic/E1-dp-proto` (E0 and E1 commits, closing DPS-001 to DPS-015). Later epics get one PR each.
+
+## DEC-008: Match the reference compiler where it fails
+
+The compiler must be byte-identical to DuckStack `ddcad20`. Where the reference fails, ours fails too, with a clearer message where we can. Two cases found by the differential tests:
+
+- `constant % constant` (for example `VAR a = 5 % 3`): the reference folds `%` with `math.fmod`, but `dsvm_optimizer.py` never imports `math`, so the compile fails with `name 'math' is not defined`. The official configurator ships the same file, so it fails there too. We reject it with "constant % constant is not supported by the duckyScript compiler; write the result instead". `%` with a variable works. Worth reporting upstream; when DuckStack fixes it, re-vendor and update the fixtures.
+- Errors raised as exceptions inside the reference (for example "Recursive DEFINE") report a stale line number left over from the previous compile. We report the real line; the differential tests skip the line check for these.
+
+Accepted divergences, never seen in real scripts: integer `/` folding with operands above 2^53 uses exact truncation rather than float rounding, and folded constants above 2^20 bits are rejected instead of computed.

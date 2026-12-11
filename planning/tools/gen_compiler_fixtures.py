@@ -22,6 +22,9 @@ import dsvm_make_bytecode  # noqa: E402
 
 def compile_lines(lines):
     objs = [dsvm_common.ds_line(l, i + 1) for i, l in enumerate(lines)]
+    # Exceptions report global_context_dict['latest_orig_ds_lnum_sf1'], which
+    # survives from the previous compile. Reset it so those cases record 0.
+    dsvm_make_bytecode.global_context_dict = {}
     with contextlib.redirect_stdout(io.StringIO()):
         r = dsvm_make_bytecode.make_dsb_no_exception(objs)
     if r.is_success:
