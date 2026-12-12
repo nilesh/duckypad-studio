@@ -157,8 +157,9 @@ fn colour_menu(
     footnote: Option<&'static str>,
     cx: &mut Context<Studio>,
 ) -> Div {
+    // 8 swatches of 26 px with 8 px gaps per row, as on the artboard.
     let grid = h_flex()
-        .w(px(272.))
+        .w(px(280.))
         .flex_wrap()
         .gap(px(8.))
         .px(px(8.))
