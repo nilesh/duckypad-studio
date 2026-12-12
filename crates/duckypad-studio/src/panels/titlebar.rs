@@ -178,6 +178,7 @@ pub fn banners(s: &Studio, cx: &mut Context<Studio>) -> Vec<AnyElement> {
                 .child(
                     v_flex()
                         .flex_1()
+                        .min_w_0()
                         .gap(px(2.))
                         .child(
                             div()
@@ -185,7 +186,11 @@ pub fn banners(s: &Studio, cx: &mut Context<Studio>) -> Vec<AnyElement> {
                                 .child("macOS needs your permission to talk to the duckyPad"),
                         )
                         .child(div().text_color(c(MUTED)).child(
-                            "The duckyPad includes a keyboard, so macOS files this under Input Monitoring. duckyPad Studio only exchanges commands with the duckyPad; it does not read your keyboard. Turn on duckyPad Studio in Privacy & Security > Input Monitoring, then choose Retry.",
+                            if dp_macos::input_monitoring() == dp_macos::Access::Granted {
+                                "Input Monitoring is on, but macOS still refuses this copy of the app. This happens when the app was rebuilt with a different signature. In Privacy & Security > Input Monitoring, remove duckyPad Studio with −, add it again, then choose Retry."
+                            } else {
+                                "The duckyPad includes a keyboard, so macOS files this under Input Monitoring. duckyPad Studio only exchanges commands with the duckyPad; it does not read your keyboard. Turn on duckyPad Studio in Privacy & Security > Input Monitoring, then choose Retry."
+                            },
                         )),
                 )
                 .child(
@@ -207,7 +212,7 @@ pub fn banners(s: &Studio, cx: &mut Context<Studio>) -> Vec<AnyElement> {
     if let Some((backup, journal)) = &s.unfinished {
         out.push(
             bar(RED_TINT, INK)
-                .child(div().flex_1().child(format!(
+                .child(div().flex_1().min_w_0().child(format!(
                     "A save to this duckyPad stopped after {} of {} changes. A full backup was taken first: {}",
                     journal.done,
                     journal.ops.len(),

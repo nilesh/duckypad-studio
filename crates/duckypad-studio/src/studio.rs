@@ -83,6 +83,7 @@ pub struct Studio {
     pub unfinished: Option<(Backup, Journal)>,
     /// Input Monitoring was denied (checked at start and on Retry, DPS-100).
     pub permission_denied: bool,
+    poll_count: u32,
     /// Backups of the device shown on the Backups screen.
     pub backups: Vec<Backup>,
     pub name_input: Entity<InputState>,
@@ -278,6 +279,7 @@ impl Studio {
             tab: ScriptKind::Press,
             unfinished: None,
             permission_denied: dp_macos::input_monitoring() == dp_macos::Access::Denied,
+            poll_count: 0,
             backups: Vec::new(),
             name_input,
             key_color_input,
@@ -321,6 +323,15 @@ impl Studio {
     }
 
     fn poll(&mut self, cx: &mut Context<Self>) {
+        // The permission can change in System Settings while the app runs.
+        self.poll_count = self.poll_count.wrapping_add(1);
+        if self.poll_count.is_multiple_of(8) {
+            let denied = dp_macos::input_monitoring() == dp_macos::Access::Denied;
+            if denied != self.permission_denied {
+                self.permission_denied = denied;
+                cx.notify();
+            }
+        }
         let state = self.handle.state();
         let mut changed = state != self.conn;
         self.conn = state;

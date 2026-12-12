@@ -2,8 +2,10 @@
 # Wrap the duckypad-studio binary in a .app bundle (DPS-007).
 # Usage: scripts/bundle-app.sh [debug|release]   (default: debug)
 # Debug bundles use the ".dev" bundle ID so they never clash with a release install.
-# Signing (DPS-007, DEC-012): ad-hoc with the hardened runtime unless
-# SIGN_IDENTITY names a keychain identity, e.g. "Developer ID Application: ...".
+# Signing (DPS-007, DEC-012): SIGN_IDENTITY if set (e.g. "Developer ID
+# Application: ..."), else the self-signed "duckyPad Studio Development"
+# identity if it is in the keychain, else ad-hoc. A stable identity keeps the
+# Input Monitoring grant across rebuilds; ad-hoc loses it on every build.
 set -euo pipefail
 profile=${1:-debug}
 root=${0:A:h:h}
@@ -35,6 +37,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 </dict></plist>
 PLIST
+if [[ -z "${SIGN_IDENTITY:-}" ]] && security find-certificate -c "duckyPad Studio Development" >/dev/null 2>&1; then
+  SIGN_IDENTITY="duckyPad Studio Development"
+fi
 codesign --force --options runtime --timestamp=none --sign "${SIGN_IDENTITY:--}" "$app" >&2
 codesign --verify --strict "$app" >&2
 echo "$app"
