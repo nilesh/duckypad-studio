@@ -28,3 +28,4 @@ rustc-ice-*.txt
 .DS_Store
 /dumps/
 /backups/
+__pycache__/
