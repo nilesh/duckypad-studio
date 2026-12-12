@@ -37,30 +37,6 @@ pub const SYN_KEYWORD: u32 = 0x0A4FB3;
 pub const SYN_STRING: u32 = 0x1F6B35;
 pub const SYN_NUMBER: u32 = 0xA33A00;
 
-/// Key colour swatches (Main.dc.html `pal`).
-pub const KEY_SWATCHES: [(&str, Rgb); 8] = [
-    ("Green", Rgb(0x1F, 0x8A, 0x43)),
-    ("Orange", Rgb(0xE8, 0x59, 0x0C)),
-    ("Amber", Rgb(0xF5, 0x9E, 0x0B)),
-    ("Blue", Rgb(0x25, 0x63, 0xEB)),
-    ("Purple", Rgb(0x7C, 0x3A, 0xED)),
-    ("Teal", Rgb(0x08, 0x91, 0xB2)),
-    ("Pink", Rgb(0xDB, 0x27, 0x77)),
-    ("White", Rgb(0xF4, 0xF4, 0xF6)),
-];
-
-/// Profile colour swatches (ProfileSettings.dc.html `pal`).
-pub const PROFILE_SWATCHES: [(&str, Rgb); 8] = [
-    ("Purple", Rgb(0x54, 0x16, 0xB4)),
-    ("Green", Rgb(0x1F, 0x8A, 0x43)),
-    ("Orange", Rgb(0xE8, 0x59, 0x0C)),
-    ("Amber", Rgb(0xF5, 0x9E, 0x0B)),
-    ("Blue", Rgb(0x25, 0x63, 0xEB)),
-    ("Teal", Rgb(0x08, 0x91, 0xB2)),
-    ("Pink", Rgb(0xDB, 0x27, 0x77)),
-    ("White", Rgb(0xF4, 0xF4, 0xF6)),
-];
-
 pub const SANS: &str = "Inter";
 pub const MONO: &str = "JetBrains Mono";
 

@@ -311,3 +311,34 @@ fn backups_open_in_their_own_window_once(cx: &mut TestAppContext) {
         assert_eq!(d.changes.as_ref().unwrap().as_ref().unwrap().len(), 0);
     });
 }
+
+#[gpui_kit::test]
+fn key_colour_menu_profile_colour_is_undoable(cx: &mut TestAppContext) {
+    use crate::studio::{ColorTarget, Pop};
+    let (rig, cx) = open(cx);
+    read(&rig, cx);
+    let key = KeyId::new(1).unwrap();
+    rig.studio.update_in(cx, |s, window, cx| {
+        s.select_key(key, window, cx);
+        s.choose_color(
+            ColorTarget::Key(key),
+            Some(dp_model::Rgb(255, 0, 0)),
+            window,
+            cx,
+        );
+        s.toggle_popover(Pop::KeyColour, cx);
+        s.choose_color(ColorTarget::Key(key), None, window, cx);
+    });
+    rig.studio.read_with(cx, |s, _| {
+        assert_eq!(s.popover, None, "choosing closes the menu");
+        assert_eq!(s.ws.config().unwrap().key_color(key), None);
+        assert_eq!(s.ws.undo_label(), Some("key 1 colour"));
+    });
+    rig.studio.update_in(cx, |s, window, cx| s.undo(window, cx));
+    rig.studio.read_with(cx, |s, _| {
+        assert_eq!(
+            s.ws.config().unwrap().key_color(key),
+            Some(dp_model::Rgb(255, 0, 0))
+        );
+    });
+}

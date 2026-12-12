@@ -1,16 +1,15 @@
 //! The key editor card of Main.dc.html: name on the screen, the script box
 //! with its When pressed / When released switch, status and size footer, and
-//! the key options (colour, abort, repeat).
+//! the key settings by scope (`key_settings`, DPS-093).
 
 use dp_model::{Rgb, ScriptKind};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Editor, Input};
 use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::design::*;
-use crate::studio::{ColorTarget, Studio};
+use crate::studio::Studio;
 
 fn segment(id: &'static str, label: &'static str, on: bool) -> Stateful<Div> {
     div()
@@ -56,24 +55,6 @@ pub fn swatch(id: (&'static str, usize), color: Rgb, on: bool) -> Stateful<Div> 
         .shadow(ring(on))
 }
 
-/// The colour well next to Other…
-pub fn well(id: &'static str, color: Rgb) -> Stateful<Div> {
-    div()
-        .id(id)
-        .w(px(44.))
-        .h(px(30.))
-        .p(px(4.))
-        .rounded(px(6.))
-        .border_1()
-        .border_color(c(BORDER))
-        .bg(c(0xFFFFFF))
-        .child(div().size_full().rounded(px(3.)).bg(of(color)))
-}
-
-pub fn rgb_text(color: Rgb) -> String {
-    format!("R G B  {} {} {}", color.0, color.1, color.2)
-}
-
 pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
     let Some(key) = s.ws.selected_key() else {
         return div().into_any_element();
@@ -81,13 +62,6 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
     let Ok(view) = s.ws.key_view(key) else {
         return div().into_any_element();
     };
-    let cfg = s.ws.config().ok();
-    let bg = cfg
-        .as_ref()
-        .and_then(|c| c.bg_color())
-        .unwrap_or(Rgb::DEFAULT_BG);
-    let own = cfg.as_ref().and_then(|c| c.key_color(key));
-    let key_hex = own.unwrap_or(bg);
     let name_len = view.name.as_deref().map_or(0, |n| n.chars().count().min(7));
     let diag = s.ws.diagnostic(key, s.tab).cloned();
     let empty =
@@ -236,62 +210,6 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                 .child("Compiled for DSVM 2"),
         );
 
-    let colour_row =
-        h_flex()
-            .gap(px(8.))
-            .flex_wrap()
-            .items_center()
-            .child(div().w(px(60.)).text_size(px(13.)).child("Colour"))
-            .child(
-                div()
-                    .id("use-profile-colour")
-                    .h(px(26.))
-                    .px(px(10.))
-                    .rounded(px(13.))
-                    .flex()
-                    .items_center()
-                    .bg(of(bg))
-                    .text_color(c(0xFFFFFF))
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .shadow(ring(own.is_none()))
-                    .child("Profile")
-                    .on_click(cx.listener(move |s, _, _, cx| {
-                        let _ = s.ws.set_key_color(key, None);
-                        s.color_target = None;
-                        cx.notify();
-                    })),
-            )
-            .children(KEY_SWATCHES.iter().enumerate().map(|(i, (_, col))| {
-                let col = *col;
-                swatch(("key-swatch", i), col, own == Some(col)).on_click(cx.listener(
-                    move |s, _, _, cx| {
-                        s.color_target = None;
-                        s.apply_color(ColorTarget::Key(key), col);
-                        cx.notify();
-                    },
-                ))
-            }))
-            .child(
-                h_flex()
-                    .id("key-other-colour")
-                    .ml(px(6.))
-                    .gap(px(8.))
-                    .text_size(px(13.))
-                    .child(well("key-well", key_hex))
-                    .child("Other…")
-                    .on_click(cx.listener(move |s, _, _, cx| {
-                        s.pick_color(ColorTarget::Key(key), key_hex, cx)
-                    })),
-            )
-            .child(
-                div()
-                    .font_family(MONO)
-                    .text_size(px(12.))
-                    .text_color(c(MUTED))
-                    .child(rgb_text(key_hex)),
-            );
-
     v_flex()
         .flex_1()
         .min_w(px(440.))
@@ -315,11 +233,7 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                 .child(
                     h_flex()
                         .gap(px(10.))
-                        .child(
-                            div()
-                                .w(px(140.))
-                                .child(Input::new(&s.name_input).large()),
-                        )
+                        .child(div().w(px(140.)).child(Input::new(&s.name_input).large()))
                         .child(
                             div()
                                 .text_size(px(12.))
@@ -329,63 +243,7 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                 ),
         )
         .child(script_box)
-        .child(
-            v_flex()
-                .gap(px(12.))
-                .pt(px(16.))
-                .border_t_1()
-                .border_color(c(BORDER_SOFT))
-                .child(
-                    div()
-                        .text_size(px(13.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("Key options"),
-                )
-                .child(colour_row)
-                .child(
-                    Checkbox::new("stop-on-any-key")
-                        .label("Stop the script if any key is pressed")
-                        .checked(view.allow_abort)
-                        .on_click(cx.listener(move |s, on: &bool, _, cx| {
-                            if let Ok(jobs) = s.ws.set_allow_abort(key, *on) {
-                                s.schedule_compile(jobs, cx);
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Checkbox::new("repeat-while-held")
-                        .label("Repeat while held")
-                        .checked(!view.dont_repeat)
-                        .on_click(cx.listener(move |s, on: &bool, _, cx| {
-                            if let Ok(jobs) = s.ws.set_dont_repeat(key, !*on) {
-                                s.schedule_compile(jobs, cx);
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    h_flex()
-                        .justify_between()
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(c(MUTED))
-                                .child("Scripts are stored as plain text on the SD card. Don't put passwords in macros."),
-                        )
-                        .child(
-                            div()
-                                .id("clear-key")
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(RED))
-                                .child("Clear key…")
-                                .on_click(cx.listener(move |_, _, window, cx| {
-                                    crate::panels::confirm_clear(key, window, cx)
-                                })),
-                        ),
-                ),
-        )
+        .child(crate::panels::key_settings::render(s, key, cx))
         .into_any_element()
 }
 

@@ -19,12 +19,15 @@ use gpui_kit::*;
 
 use crate::status::{Status, status};
 
-/// Popovers from the mockup (ProfileMenu, ProfileSettings, DevicePanel).
+/// Popovers from the mockup (ProfileMenu, DevicePanel, the colour menus).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pop {
     Profiles,
-    Settings,
     Device,
+    /// Colour menus of the key settings (DPS-093).
+    KeyColour,
+    BgColour,
+    KdColour,
     /// Undo, redo and revert all, next to Save (DPS-092).
     Undo,
 }
@@ -117,6 +120,9 @@ pub struct Studio {
     popover_closed: Option<(Pop, std::time::Instant)>,
     pub menu_mode: MenuMode,
     pub color_target: Option<ColorTarget>,
+    /// The Profile and duckyPad settings groups start collapsed (DPS-093).
+    pub profile_group_open: bool,
+    pub device_group_open: bool,
     pub sheet: Option<SaveSheet>,
     save_step: Arc<Mutex<Option<usize>>>,
     /// When the card as read was taken (local time, for the device panel).
@@ -320,6 +326,8 @@ impl Studio {
             popover_closed: None,
             menu_mode: MenuMode::List,
             color_target: None,
+            profile_group_open: false,
+            device_group_open: false,
             sheet: None,
             save_step: Arc::new(Mutex::new(None)),
             snapshot_at: None,
@@ -447,6 +455,33 @@ impl Studio {
     }
 
     /// Other…: opens the system colour panel for `target` (DPS-101).
+    /// A choice in a colour menu: a swatch, or `None` for Profile colour (a
+    /// key) or Opposite of each key's colour (while pressed). Closes the menu.
+    pub fn choose_color(
+        &mut self,
+        target: ColorTarget,
+        color: Option<Rgb>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.color_target = None;
+        let r = match (target, color) {
+            (_, Some(c)) => {
+                self.apply_color(target, c);
+                Ok(())
+            }
+            (ColorTarget::Key(k), None) => self.ws.set_key_color(k, None),
+            (ColorTarget::Keydown, None) => self.ws.set_keydown_color(None),
+            (ColorTarget::Background, None) => Ok(()),
+        };
+        if let Err(e) = r {
+            Self::notify_error(window, cx, e.to_string());
+        }
+        self.close_popover(cx);
+        self.sync_inputs(window, cx);
+        cx.notify();
+    }
+
     pub fn pick_color(&mut self, target: ColorTarget, initial: Rgb, cx: &mut Context<Self>) {
         if dp_macos::color_panel::open((initial.0, initial.1, initial.2)) {
             self.color_target = Some(target);

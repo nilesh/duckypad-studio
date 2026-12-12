@@ -235,7 +235,6 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
         .count();
     let on_device = s.device_profile();
     let menu_open = s.popover == Some(Pop::Profiles);
-    let settings_open = s.popover == Some(Pop::Settings);
 
     let header = h_flex()
         .relative()
@@ -268,11 +267,6 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
             icon_button("next-profile", IconName::ChevronRight)
                 .on_click(cx.listener(|s, _, window, cx| s.step_profile(1, window, cx))),
         )
-        .child(
-            icon_button("profile-settings", IconName::Settings)
-                .ml(px(6.))
-                .on_click(cx.listener(|s, _, _, cx| s.toggle_popover(Pop::Settings, cx))),
-        )
         .when(menu_open, |el| {
             el.child(
                 div()
@@ -281,17 +275,6 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                     .left(relative(0.5))
                     .ml(px(-160.))
                     .child(deferred(anchored().child(popovers::profile_menu(s, cx)))),
-            )
-        })
-        .when(settings_open, |el| {
-            el.child(
-                div()
-                    .absolute()
-                    .top(px(44.))
-                    .right(px(-40.))
-                    .child(deferred(
-                        anchored().child(popovers::profile_settings(s, cx)),
-                    )),
             )
         });
 

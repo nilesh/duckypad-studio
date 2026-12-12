@@ -5,6 +5,7 @@ pub mod backups;
 pub mod device;
 pub mod editor_card;
 pub mod help;
+pub mod key_settings;
 pub mod keypad;
 pub mod popovers;
 pub mod sheet;

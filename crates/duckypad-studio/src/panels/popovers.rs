@@ -1,8 +1,6 @@
-//! Popovers: ProfileMenu.dc.html, ProfileSettings.dc.html (no orientation,
-//! DEC-003) and DevicePanel.dc.html.
+//! Popovers: ProfileMenu.dc.html and DevicePanel.dc.html. The profile
+//! settings popover moved into the key settings (DPS-093).
 
-use dp_model::{KeyId, Rgb};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{Icon, IconName, WindowExt as _, h_flex, v_flex};
@@ -10,9 +8,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::design::*;
-use crate::panels::editor_card::{rgb_text, swatch, well};
 use crate::status::Tone;
-use crate::studio::{ColorTarget, MenuMode, Screen, Studio};
+use crate::studio::{MenuMode, Screen, Studio};
 
 /// Small outlined button of the popovers (`btn` in ProfileMenu.dc.html).
 fn small_button(id: &'static str, enabled: bool, color: u32) -> Stateful<Div> {
@@ -405,172 +402,6 @@ pub fn profile_menu(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                     .children(rows),
             )
             .child(body),
-        cx,
-    )
-}
-
-pub fn profile_settings(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
-    let name = s.ws.selected_profile().unwrap_or_default().to_string();
-    let cfg = s.ws.config().ok();
-    let bg = cfg
-        .as_ref()
-        .and_then(|c| c.bg_color())
-        .unwrap_or(Rgb::DEFAULT_BG);
-    let keydown = cfg.as_ref().and_then(|c| c.keydown_color());
-    let dim = cfg.as_ref().is_none_or(dp_model::ProfileConfig::dim_unused);
-    let used = KeyId::all()
-        .filter(|k| s.ws.key_view(*k).is_ok_and(|v| v.used))
-        .count();
-    let label = |t: &'static str| {
-        div()
-            .text_size(px(12.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(c(MUTED))
-            .child(t)
-    };
-    let seg = |id: &'static str, t: &'static str, on: bool| {
-        div()
-            .id(id)
-            .px(px(14.))
-            .py(px(5.))
-            .rounded(px(5.))
-            .text_size(px(12.))
-            .font_weight(FontWeight::MEDIUM)
-            .map(|el| {
-                if on {
-                    el.bg(c(0xFFFFFF)).text_color(c(INK)).shadow(vec![shadow(
-                        c(POPOVER_BORDER),
-                        0.,
-                        0.,
-                        1.,
-                    )])
-                } else {
-                    el.text_color(c(INK_2))
-                }
-            })
-            .child(t)
-    };
-    let inverse = bg.inverse();
-    close_on_outside(
-        popover()
-            .p(px(16.))
-            .flex()
-            .flex_col()
-            .gap(px(16.))
-            .child(
-                v_flex()
-                    .gap(px(3.))
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(format!("{name} profile settings")),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(c(MUTED))
-                            .child(format!("{used} of 15 keys used")),
-                    ),
-            )
-            .child(
-                v_flex()
-                    .gap(px(8.))
-                    .child(
-                        h_flex().gap(px(4.)).child(label("Profile colour")).child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(c(MUTED))
-                                .child("(keys without their own colour)"),
-                        ),
-                    )
-                    .child(h_flex().gap(px(7.)).flex_wrap().children(
-                        PROFILE_SWATCHES.iter().enumerate().map(|(i, (_, col))| {
-                            let col = *col;
-                            swatch(("profile-swatch", i), col, col == bg).on_click(cx.listener(
-                                move |s, _, _, cx| {
-                                    s.color_target = None;
-                                    s.apply_color(ColorTarget::Background, col);
-                                    cx.notify();
-                                },
-                            ))
-                        }),
-                    ))
-                    .child(
-                        h_flex()
-                            .gap(px(10.))
-                            .child(
-                                h_flex()
-                                    .id("profile-other-colour")
-                                    .gap(px(8.))
-                                    .text_size(px(13.))
-                                    .child(well("profile-well", bg))
-                                    .child("Other colour…")
-                                    .on_click(cx.listener(move |s, _, _, cx| {
-                                        s.pick_color(ColorTarget::Background, bg, cx)
-                                    })),
-                            )
-                            .child(
-                                div()
-                                    .font_family(MONO)
-                                    .text_size(px(12.))
-                                    .text_color(c(MUTED))
-                                    .child(rgb_text(bg)),
-                            ),
-                    ),
-            )
-            .child(
-                v_flex()
-                    .gap(px(5.))
-                    .child(label("Colour while pressed"))
-                    .child(
-                        h_flex()
-                            .gap(px(10.))
-                            .child(
-                                h_flex()
-                                    .p(px(2.))
-                                    .rounded(px(7.))
-                                    .bg(c(SEGMENT_BG))
-                                    .child(
-                                        seg(
-                                            "kd-inverse",
-                                            "Inverse of profile colour",
-                                            keydown.is_none(),
-                                        )
-                                        .on_click(
-                                            cx.listener(|s, _, _, cx| {
-                                                if s.color_target == Some(ColorTarget::Keydown) {
-                                                    s.color_target = None;
-                                                }
-                                                let _ = s.ws.set_keydown_color(None);
-                                                cx.notify();
-                                            }),
-                                        ),
-                                    )
-                                    .child(
-                                        seg("kd-custom", "Custom…", keydown.is_some()).on_click(
-                                            cx.listener(move |s, _, _, cx| {
-                                                let start = keydown.unwrap_or(inverse);
-                                                s.apply_color(ColorTarget::Keydown, start);
-                                                s.pick_color(ColorTarget::Keydown, start, cx);
-                                            }),
-                                        ),
-                                    ),
-                            )
-                            .when_some(keydown, |el, k| {
-                                el.child(div().size(px(18.)).rounded(px(4.)).bg(of(k)))
-                            }),
-                    ),
-            )
-            .child(
-                Checkbox::new("dim-unused")
-                    .label("Dim unused keys")
-                    .checked(dim)
-                    .on_click(cx.listener(|s, on: &bool, _, cx| {
-                        let _ = s.ws.set_dim_unused(*on);
-                        cx.notify();
-                    })),
-            ),
         cx,
     )
 }
