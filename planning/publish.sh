@@ -60,5 +60,8 @@ while IFS=$'\t' read -r id num; do
   sed -i.bak "s#^| $id |#| [$id](https://github.com/$REPO/issues/$num) |#" "$tmp"/wiki/E*.md
 done < "$map"
 rm -f "$tmp"/wiki/*.bak
-( cd "$tmp/wiki" && git add -A && { git diff --cached --quiet || run git commit -qm "Update design, epic and process pages"; } && run git push -q )
+# Commit as the GitHub no-reply address: GitHub refuses pushes that would
+# publish a private email.
+noreply=$(gh api user -q '"\(.id)+\(.login)@users.noreply.github.com"')
+( cd "$tmp/wiki" && git add -A && { git diff --cached --quiet || run git -c user.name="$(gh api user -q .login)" -c user.email="$noreply" commit -qm "Update design, epic and process pages"; } && run git push -q )
 echo "done"
