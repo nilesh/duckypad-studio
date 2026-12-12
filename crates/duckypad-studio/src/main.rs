@@ -5,6 +5,7 @@
 
 extern crate gpui_kit as gpui;
 
+mod autoswitch;
 mod design;
 mod highlight;
 mod panels;
@@ -16,6 +17,7 @@ mod windows;
 
 use gpui_kit::*;
 
+use crate::autoswitch::{AutoSwitch, AutoSwitchGlobal};
 use crate::studio::Studio;
 
 actions!(
@@ -168,6 +170,13 @@ fn main() {
                 }
             })
             .detach();
+            // One device thread for the app, shared by the main window and the
+            // auto-switcher, which keeps running without a window (E9, E10).
+            let device = Studio::spawn_device();
+            let auto = cx.new(|cx| {
+                AutoSwitch::new(device.clone(), crate::autoswitch::default_rules_path(), cx)
+            });
+            cx.set_global(AutoSwitchGlobal(auto));
             cx.activate(true);
             let bounds = Bounds::centered(None, size(px(1280.), px(900.)), cx);
             // The title bar is drawn by the app (TitleBar.dc.html); the
@@ -183,8 +192,8 @@ fn main() {
                 window_min_size: Some(size(px(1040.), px(760.))),
                 ..gpui_kit::component::TitleBar::window_options()
             };
-            let opened = gpui_kit::open_window(options, cx, |window, cx| {
-                let studio = cx.new(|cx| Studio::new(window, cx));
+            let opened = gpui_kit::open_window(options, cx, move |window, cx| {
+                let studio = cx.new(|cx| Studio::new(device.clone(), window, cx));
                 let weak = studio.downgrade();
                 // The red close button: same checks as Quit.
                 window.on_window_should_close(cx, move |window, cx| {
