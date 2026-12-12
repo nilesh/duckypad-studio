@@ -410,6 +410,15 @@ STORIES = [
           "macOS permissions are confusing; the spike saw a first-run refusal.", ["Explain, check, deep-link to System Settings, fallback"], ["Denied permission shows steps and a retry"]),
     draft("DPS-091", "E7", "Help screen with app topics", ME, "help inside the app", "I don't need a browser",
           "Help ships as bundled Markdown.", ["Help screen, search, app topics"], ["Search for 'save' finds the Saving topic"]),
+    draft("DPS-093", "E7", "Key settings grouped by scope, with colour menus", ME, "each setting next to the others that change the same thing", "colours and options are easy to find and to understand",
+          "Colours were set in two places (key options and the gear popover), and every swatch was always on screen (Nilesh, 12 Dec 2026).", ["Key, Profile and duckyPad groups under the script; one colour chip per colour with a menu; Profile and duckyPad collapse to one row; gear popover removed"],
+          ["The settings match the Main artboard", "Picking a swatch in a colour menu changes the colour and closes the menu"]),
+    draft("DPS-094", "E7", "Script editor window", ME, "a large editor for long scripts, with help for every command", "I can write and fix scripts without leaving the app",
+          "The script box in the key editor is small, and the command reference lives on a website (Nilesh, 12 Dec 2026).", ["8-line script box with an expand button; editor window with tabs, find and replace, comment lines, go to line, text size, wrap, suggestions, problems list and a help sidebar"],
+          ["The window matches the ScriptEditor artboard", "Typing in the window updates the key in the main window"]),
+    draft("DPS-092", "E7", "Undo and revert all edits", ME, "to undo my last edit or throw away every unsaved edit", "a mistake never needs a backup restore",
+          "Nilesh found no way to step back an edit or discard all edits before saving (12 Dec 2026).", ["Edit history in dp-workspace; icon button with a menu next to Save; Edit menu; Cmd+Z and Shift+Cmd+Z"],
+          ["Undo after a colour change restores the old colour", "Revert all asks first, then leaves no changes"]),
 
     # ---------------- E8 ----------------
     draft("DPS-100", "E8", "Input Monitoring check and request", ME, "the app to check Input Monitoring before talking to the device", "errors are explained",

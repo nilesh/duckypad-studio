@@ -33,9 +33,9 @@ flowchart LR
 
 | Story | Title | Status |
 | --- | --- | --- |
-| DPS-100 | Input Monitoring check and request | Draft |
-| DPS-101 | Bridge to the system colour panel | Draft |
-| DPS-102 | App icon assets | Draft |
+| DPS-100 | Input Monitoring check and request | Ready |
+| DPS-101 | Bridge to the system colour panel | Ready |
+| DPS-102 | App icon assets | Ready |
 | DPS-103 | Hardened runtime and notarisation | Draft |
 
 Issue numbers are added when the issues are created (`planning/publish.sh`).

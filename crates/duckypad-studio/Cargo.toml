@@ -1,0 +1,43 @@
+[package]
+name = "duckypad-studio"
+description = "duckyPad Studio: native macOS configurator for the duckyPad (2020)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "duckypad-studio"
+path = "src/main.rs"
+
+[features]
+default = []
+# DPS_FAKE_DEVICE=1 serves the upstream sample profiles from a fake duckyPad,
+# for UI work and screenshots without touching real hardware.
+fake-device = ["dp-device/fake", "dep:dp-proto", "dp-proto/fake"]
+
+[dependencies]
+anyhow.workspace = true
+lsp-types.workspace = true
+chrono.workspace = true
+dp-device = { workspace = true, default-features = false, features = ["hid"] }
+dp-macos.workspace = true
+dp-model.workspace = true
+dp-proto = { workspace = true, optional = true }
+dp-script.workspace = true
+dp-sync.workspace = true
+dp-workspace.workspace = true
+gpui-kit.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+dp-device = { workspace = true, default-features = false, features = ["fake"] }
+dp-proto = { workspace = true, features = ["fake"] }
+gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

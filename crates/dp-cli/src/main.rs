@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use dp_device::{Connector, DeviceHandle, Timing};
 use dp_model::{Card, ProfileName, Severity};
-use dp_sync::{BackupStore, DumpProgress, Plan, SaveOutcome, SaveProgress, SyncError};
+use dp_sync::{BackupStore, Plan, SaveOutcome, SaveProgress, SyncError};
 
 #[derive(Debug, Parser)]
 #[command(name = "dp-cli", version, about = "duckyPad (2020) command line")]
@@ -275,36 +275,24 @@ fn run(
         }
         Command::Dump { out: dir } => {
             let store = store(cli.backups)?;
-            let lease = handle.lease()?;
-            let serial = lease.run(|s| s.refresh_info().map(|i| i.serial()))?;
-            let firmware = lease.run(|s| Ok(s.info().firmware.to_string()))?;
-            let cache = store.md5_cache(&serial)?;
+            let (serial, firmware) = handle.run(|s| {
+                let i = s.refresh_info()?;
+                Ok((i.serial(), s.info().firmware.to_string()))
+            })?;
             writeln!(
                 out,
                 "Reading duckyPad {serial} (firmware {firmware}). Keys pause until it restarts."
             )?;
-            let (card, fetched) = lease.run(move |s| {
-                let mut fetched = 0usize;
-                let card = dp_sync::dump_card(s, &cache, &mut |p| {
-                    if matches!(p, DumpProgress::Fetching { .. }) {
-                        fetched += 1;
-                    }
-                })
-                .map_err(|e| dp_device::DeviceError::Protocol(e.to_string()))?;
-                Ok((card, fetched))
-            })?;
-            writeln!(out, "Restarting the duckyPad...")?;
-            lease.finish()?;
-            let backup = store.create(&serial, &firmware, "dump", &card)?;
+            let r = dp_sync::read_card(&handle, &store, "dump", |_| {})?;
             writeln!(
                 out,
                 "{} files ({} read individually). Backup: {}",
-                card.files().len(),
-                fetched,
-                backup.dir.display()
+                r.card.files().len(),
+                r.fetched,
+                r.backup.display()
             )?;
             if let Some(dir) = dir {
-                card.write_dir(&dir)?;
+                r.card.write_dir(&dir)?;
                 writeln!(out, "Written to {}", dir.display())?;
             }
         }
@@ -496,12 +484,12 @@ mod tests {
     fn info_and_goto() {
         let d = device();
         let (r, out) = exec(&d, &["info"], "");
-        r.unwrap();
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("serial:    78426107"), "{out}");
         assert!(out.contains("firmware:  3.0.4"));
-        exec(&d, &["goto", "B"], "").0.unwrap();
+        assert_eq!(exec(&d, &["goto", "B"], "").0.unwrap(), ExitCode::SUCCESS);
         assert_eq!(d.state().current_profile, 2);
-        exec(&d, &["goto", "1"], "").0.unwrap();
+        assert_eq!(exec(&d, &["goto", "1"], "").0.unwrap(), ExitCode::SUCCESS);
         assert_eq!(d.state().current_profile, 1);
     }
 
@@ -514,7 +502,7 @@ mod tests {
         let b = backups.to_str().unwrap();
         let c = card_dir.to_str().unwrap();
         let (r, out) = exec(&d, &["--backups", b, "dump", "--out", c], "");
-        r.unwrap();
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("Backup:"), "{out}");
         assert!(!d.state().file_access_mode, "device restarted after dump");
 
@@ -529,7 +517,7 @@ mod tests {
         assert_eq!(d.state().files["/profile_A/config.txt"], b"z1 X\n");
         // Answer "y".
         let (r, out) = exec(&d, &["--backups", b, "push", c], "y\n");
-        r.unwrap();
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("Saved and verified"), "{out}");
         assert_eq!(d.state().files["/profile_A/config.txt"], b"z1 Y\n");
         let (_, out) = exec(&d, &["--backups", b, "backups"], "");
@@ -542,19 +530,22 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let b = tmp.path().join("b");
         let c = tmp.path().join("card");
-        exec(
-            &d,
-            &[
-                "--backups",
-                b.to_str().unwrap(),
-                "dump",
-                "--out",
-                c.to_str().unwrap(),
-            ],
-            "",
-        )
-        .0
-        .unwrap();
+        assert_eq!(
+            exec(
+                &d,
+                &[
+                    "--backups",
+                    b.to_str().unwrap(),
+                    "dump",
+                    "--out",
+                    c.to_str().unwrap(),
+                ],
+                "",
+            )
+            .0
+            .unwrap(),
+            ExitCode::SUCCESS
+        );
         std::fs::remove_dir_all(c.join("profile_B")).unwrap();
         std::fs::write(c.join("profile_info.txt"), "1 A\n").unwrap();
         let (r, out) = exec(
@@ -621,19 +612,22 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let b = tmp.path().join("b");
         let c = tmp.path().join("card");
-        exec(
-            &d,
-            &[
-                "--backups",
-                b.to_str().unwrap(),
-                "dump",
-                "--out",
-                c.to_str().unwrap(),
-            ],
-            "",
-        )
-        .0
-        .unwrap();
+        assert_eq!(
+            exec(
+                &d,
+                &[
+                    "--backups",
+                    b.to_str().unwrap(),
+                    "dump",
+                    "--out",
+                    c.to_str().unwrap(),
+                ],
+                "",
+            )
+            .0
+            .unwrap(),
+            ExitCode::SUCCESS
+        );
         std::fs::write(c.join("profile_A/key2.txt"), "STRING new\n").unwrap();
         let (r, out) = exec(
             &d,
@@ -646,7 +640,7 @@ mod tests {
             ],
             "",
         );
-        r.unwrap();
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
         assert!(out.contains("/profile_A/key2.dsb"), "{out}");
         assert_eq!(
             d.state().files["/profile_A/key2.dsb"],

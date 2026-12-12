@@ -324,8 +324,8 @@ fn process(s: &mut FakeState, msg: &[u8; 64], tx: &mut [u8; 64]) -> bool {
     }
     if cmd == CommandId::WriteGlobals as u8 {
         // Groups of 5 bytes from byte 3; the firmware loops while i < 64.
-        for group in msg.get(3..).unwrap_or(&[]).chunks_exact(5) {
-            let [flag, value @ ..] = group else { continue };
+        for group in msg.get(3..).unwrap_or(&[]).as_chunks::<5>().0 {
+            let [flag, value @ ..] = group;
             if flag & 0x80 == 0 {
                 continue;
             }

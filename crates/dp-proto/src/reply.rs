@@ -144,9 +144,10 @@ impl Reply {
             .0
             .get(3..3 + GLOBALS_PER_DUMP * 4)
             .unwrap_or(&[])
-            .chunks_exact(4)
-            .filter_map(|c| <[u8; 4]>::try_from(c).ok())
-            .map(i32::from_le_bytes)
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| i32::from_le_bytes(*c))
             .collect()
     }
 

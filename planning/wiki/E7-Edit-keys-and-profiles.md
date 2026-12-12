@@ -39,17 +39,20 @@ flowchart LR
 
 | Story | Title | Status |
 | --- | --- | --- |
-| DPS-080 | App shell: window, Workspace model, background tasks, title bar | Draft |
-| DPS-081 | Device panel and connection status | Draft |
-| DPS-082 | Device drawing with XDA keycaps and OLED preview | Draft |
-| DPS-083 | Key editor: name, colour, options | Draft |
-| DPS-084 | Script editor with highlighting, diagnostics and size counter | Draft |
-| DPS-085 | Profile switcher and menu | Draft |
-| DPS-086 | Profile settings panel | Draft |
-| DPS-087 | Save sheet with plan, progress and recovery | Draft |
-| DPS-088 | Backups screen: list, compare, restore | Draft |
-| DPS-089 | Device settings and keymaps | Draft |
-| DPS-090 | Permissions onboarding | Draft |
-| DPS-091 | Help screen with app topics | Draft |
+| DPS-080 | App shell: window, Workspace model, background tasks, title bar | Ready |
+| DPS-081 | Device panel and connection status | Ready |
+| DPS-082 | Device drawing with XDA keycaps and OLED preview | Ready |
+| DPS-083 | Key editor: name, colour, options | Ready |
+| DPS-084 | Script editor with highlighting, diagnostics and size counter | Ready |
+| DPS-085 | Profile switcher and menu | Ready |
+| DPS-086 | Profile settings panel | Ready |
+| DPS-087 | Save sheet with plan, progress and recovery | Ready |
+| DPS-088 | Backups screen: list, compare, restore | Ready |
+| DPS-089 | Device settings and keymaps | Ready |
+| DPS-090 | Permissions onboarding | Ready |
+| DPS-091 | Help screen with app topics | Ready |
+| DPS-093 | Key settings grouped by scope, with colour menus | Ready |
+| DPS-094 | Script editor window | Ready |
+| DPS-092 | Undo and revert all edits | Ready |
 
 Issue numbers are added when the issues are created (`planning/publish.sh`).

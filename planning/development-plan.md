@@ -190,7 +190,7 @@ Epics follow the design doc's architecture: one per crate or feature area, each 
 - DPS-083 Key editor: name, colour, options
 - DPS-084 Script editor: highlighting, diagnostics, size counter
 - DPS-085 Profile switcher and profile menu: new, rename, duplicate, reorder, delete
-- DPS-086 Profile settings panel, including the landscape view
+- DPS-086 Profile settings panel (no landscape view, DEC-003)
 - DPS-087 Save sheet with file plan, progress and recovery
 - DPS-088 Backups screen: list, compare, restore
 - DPS-089 Device settings and keymaps

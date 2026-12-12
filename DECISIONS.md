@@ -33,7 +33,7 @@ Decision: the app rejects compiled scripts over 57,344 bytes and scripts using m
 
 Firmware 3.0.4 has no `IS_LANDSCAPE` handling (`parse_profile_config_line` reads only `z`, `BG_COLOR`, `SWCOLOR_`, `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS`). Landscape is a duckyPad Pro feature that the official configurator shares.
 
-Proposal: remove the orientation setting from the profile settings panel and the landscape view from the design. Keep an existing `IS_LANDSCAPE 1` line verbatim. Needs Nilesh's decision because the design shows it.
+Decision (accepted by Nilesh, 12 Dec 2026): no orientation setting in the app and no landscape view in the design. An existing `IS_LANDSCAPE 1` line is kept verbatim (DEC-004).
 
 ## DEC-004: Pro-only config lines
 
@@ -61,3 +61,46 @@ The compiler must be byte-identical to DuckStack `ddcad20`. Where the reference 
 - Errors raised as exceptions inside the reference (for example "Recursive DEFINE") report a stale line number left over from the previous compile. We report the real line; the differential tests skip the line check for these.
 
 Accepted divergences, never seen in real scripts: integer `/` folding with operands above 2^53 uses exact truncation rather than float rounding, and folded constants above 2^20 bits are rejected instead of computed.
+
+## DEC-009: GPUI Kit 0.13.0 from crates.io (on gpui-pre 0.3.16) for now
+
+- Date: 2026-12-12. Status: accepted (spike DPS-005).
+- Context: GPUI 0.3.0 (official, `zed-industries/gpui`) was published on 9 Dec 2026. GPUI Kit `main` moved to it at commit `5e6fdb4`, but that commit cannot be used as a git dependency: `crates/component-macros` sets `default-features = false` on a workspace dependency that keeps default features, which edition 2024 rejects, so Cargo skips the crate and resolution fails. The published `gpui-kit 0.13.0` builds on `gpui-pre 0.3.16` (the Kit team's packaging of GPUI before the move).
+- Decision: depend on `gpui-kit = "=0.13.0"` from crates.io. It enables GPUI's `runtime_shaders` on macOS, so the app builds with the Command Line Tools alone (no Xcode `metal` compiler).
+- Consequences: we are one step behind official GPUI. Move to the first GPUI Kit release that targets official `gpui` 0.3.x; the app crate is a thin layer, so the change is limited to `crates/duckypad-studio`. Report the manifest bug upstream.
+
+## DEC-010: Editing state in a UI-free `dp-workspace` crate
+
+- Date: 2026-12-12. Status: accepted (DPS-080).
+- Context: CLAUDE.md keeps logic out of the GPUI layer so it can be tested without a window. The app needs selection, edit tracking, per-script diagnostics, profile operations and save preparation.
+- Decision: `dp-workspace::Workspace` owns the card as read (`base`), the edited card, the selection and diagnostics. Compiles are `Job`s the app runs on a background executor and hands back with `finish_compile`, which drops stale results. Saving uses the plan from `prepare_save` as the reviewed plan: `dp_sync::save` only writes if the plan it makes after re-reading the device equals it, so a card changed since reading stops the save before any write.
+- Consequences: the GPUI crate only renders views and forwards events. 26 unit and fake-device tests cover the state.
+
+## DEC-011: `unsafe` only in `dp-macos`, for macOS framework calls
+
+- Date: 2026-12-12. Status: accepted (DPS-100).
+- Context: the workspace forbids `unsafe`. Checking and requesting Input Monitoring needs `IOHIDCheckAccess` and `IOHIDRequestAccess` from IOKit, which have no safe Rust binding in our pinned dependencies.
+- Decision: a small `dp-macos` crate sets its own lints: `unsafe_code = "deny"` with `#[allow]` only on the FFI module, and `clippy::undocumented_unsafe_blocks = "deny"`. Constants come from the macOS SDK header (`hidsystem/IOHIDLib.h`), quoted in comments. Every other crate keeps `unsafe_code = "forbid"`.
+- Consequences: one reviewed place for platform calls. The NSColorPanel bridge (DPS-101), if chosen, goes here too.
+
+## DEC-012: Ad-hoc signing until a Developer ID is available
+
+- Date: 2026-12-12. Status: accepted (DPS-007).
+- Context: Nilesh does not have an Apple Developer ID yet and will get one. Notarisation (DPS-103) needs it.
+- Decision: `scripts/bundle-app.sh` signs the bundle ad-hoc with the hardened runtime. `SIGN_IDENTITY="Developer ID Application: …"` switches it to a real identity without other changes. DPS-103 stays Draft until the ID exists.
+- Consequences: macOS ties permissions such as Input Monitoring to the code signature, and an ad-hoc signature changes with every build, so the grant was lost after a rebuild (seen 12 Dec 2026: `0xE00002E2 not permitted` with the toggle on).
+- Update (12 Dec 2026, accepted by Nilesh): a self-signed code-signing certificate "duckyPad Studio Development" was created in Nilesh's login keychain, with key access limited to `/usr/bin/codesign`. `bundle-app.sh` uses it when present, so the designated requirement (identifier plus certificate) stays the same across builds. Replace it with the Developer ID when available.
+
+## DEC-013: Save review as a sheet window; Backups in its own window
+
+- Date: 2026-12-12. Status: accepted (Nilesh asked for both).
+- Context: the save review was an overlay inside the main window and Backups was a full screen in it. Nilesh wants the Save review to pop up as a separate window, with the main window visible behind it and blocked, and Backups as a separate window too. The design canvas shows Backups only as the device panel's "Backups…" button.
+- Decision: the Save review opens as its own window with a title bar ("Save to duckyPad"), centred over the main window. While it is open the main window stays visible behind a light veil that takes clicks and brings the Save window forward. Closing the Save window cancels, except while writing. (A `WindowKind::Dialog` sheet was tried first; Nilesh wants a separate window like the Backups window, 12 Dec 2026.) The save's result is shown in the main window. Backups opens a normal, non-modal window (Backups.dc.html) from the device panel and the app menu; the Backups tab is removed from the title bar, as on the TitleBar artboard. Restore asks in the Backups window and loads into the main window as an undoable edit. Both windows render from the main window's `Studio`, so there is one copy of the state.
+- Consequences: the save no longer runs in a window-bound task; it reports back through the main window's handle. A new read or save refreshes the Backups window.
+
+## DEC-014: Keep the official config.txt line order for the pressed colour
+
+- Date: 2026-12-12. Status: accepted (Nilesh).
+- Context: firmware 3.0.4 (`profiles.c`, `parse_profile_config_line`) reads config.txt in order. `BG_COLOR` sets every key's colour and its pressed colour to the opposite; `SWCOLOR_<N>` sets key N's colour and resets its pressed colour to the opposite; `KEYDOWN_COLOR` sets the pressed colour of every key. The firmware comment says the order should be BG, SW, KD, but the official configurator writes `KEYDOWN_COLOR` before the `SWCOLOR_` lines, so a custom pressed colour only reaches keys that use the profile colour.
+- Decision: keep the official order, so files match what the official app writes. The UI says what happens: a chosen pressed colour lights keys that use the profile colour; keys with their own colour light their opposite.
+- Consequences: the Pressed preview for a key with its own colour shows its opposite even when a pressed colour is set.

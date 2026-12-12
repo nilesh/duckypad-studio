@@ -61,7 +61,9 @@ for k in sorted(k for k in vars(c) if k.startswith(("kw_", "rv_"))):
 lines.append("")
 lines.append("/// Every `kw_*` value (`ds_kw_set`).")
 lines.append("pub static DS_KEYWORDS: &[&str] = &[" + ", ".join(rs(x) for x in sorted(c.ds_kw_set)) + "];")
-lines.append(f"/// Python hard keywords (`keyword.kwlist`, Python {sys.version_info.major}.{sys.version_info.minor}).")
+# No Python version in the comment: CI runners have other versions, and only
+# the list itself matters. A version that adds a keyword fails the check.
+lines.append("/// Python hard keywords (`keyword.kwlist`).")
 lines.append("pub static PY_KEYWORDS: &[&str] = &[" + ", ".join(rs(x) for x in keyword.kwlist) + "];")
 lines.append("")
 lines.append("/// `ds_hid_keyname_dict`: name, key code, key type.")

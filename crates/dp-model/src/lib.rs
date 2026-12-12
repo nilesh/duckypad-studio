@@ -22,7 +22,7 @@ pub use config::{ConfigLine, ProfileConfig};
 pub use device_settings::DeviceSettings;
 pub use error::ModelError;
 pub use keymap::{DeadKey, Keymap};
-pub use limits::{Problem, Severity};
+pub use limits::{KEY_NAME_SHOWN, MAX_BYTECODE_LEN, MAX_PROFILES, Problem, Severity};
 pub use profile_info::{ProfileEntry, ProfileInfo};
 pub use types::{KeyId, Rgb};
 

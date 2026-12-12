@@ -25,7 +25,7 @@ use std::collections::BTreeMap;
 
 use lines::{Arena, LineId};
 
-pub use lint::{Lint, LintLevel, check_2020_limits, lint};
+pub use lint::{Lint, LintLevel, MAX_2020_BYTECODE, MAX_2020_GLOBALS, check_2020_limits, lint};
 
 /// A compile failure. `line` is the line in the user's script, from 1
 /// (0 when unknown, negative inside an imported block).

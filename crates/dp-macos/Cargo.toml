@@ -1,0 +1,28 @@
+[package]
+name = "dp-macos"
+description = "Small, typed wrappers over the macOS APIs duckyPad Studio needs (DEC-011)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["std", "NSColor", "NSColorPanel", "NSColorSpace", "NSPanel", "NSResponder", "NSWindow", "objc2-core-foundation"] }
+
+# The only crate allowed to use `unsafe`, for FFI calls into macOS frameworks
+# (DEC-011). Every unsafe block carries a SAFETY comment. Otherwise the same
+# lints as the workspace.
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+undocumented_unsafe_blocks = "deny"

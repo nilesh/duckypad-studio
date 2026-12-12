@@ -299,10 +299,10 @@ The device panel shows the serial number, firmware version, connection, the prof
 
 The main window shows two things: the device and the selected key. Everything else sits one click away.
 
-- **Device drawing.** The whole duckyPad (2020): frosted acrylic body, the 3 by 5 XDA keycaps lit in each key's colour, the USB-C plug, the OLED and the − and + buttons. The OLED preview shows what the device will show: `P<n>: <profile>` and the 15 key names in 5 rows of 3. In landscape the device and OLED rotate; key names on the caps stay upright, because they are drawn only to help editing (the real caps are blank).
+- **Device drawing.** The whole duckyPad (2020): frosted acrylic body, the 3 by 5 XDA keycaps lit in each key's colour, the USB-C plug, the OLED and the − and + buttons. The OLED preview shows what the device will show: `P<n>: <profile>` and the 15 key names in 5 rows of 3.
 - **Profile switcher** above the device. ‹ › and the drawn − + buttons change the profile shown in the app. "Show on the duckyPad" sends goto-profile so the device matches.
 - **Profile menu** (click the name). Numbered list with an "On device" tag, the count against the 31 limit, New, Rename (checked: 15 characters, plain ASCII, no slashes, unique), Duplicate, Move up and down, and Delete with a confirmation step.
-- **Profile settings** (gear button). Profile colour (presets or the macOS colour picker), colour while pressed, dim unused keys, portrait or landscape, keys used.
+- **Profile settings** (gear button). Profile colour (presets or the macOS colour picker), colour while pressed, dim unused keys, keys used. No orientation setting: the 2020 firmware has no landscape mode (DEC-003).
 - **Key editor** on the right. One name field (7 characters, with a counter); the script with "When pressed" and "When released" tabs, syntax highlighting, compile status and size against 60,911 bytes; and Key options, always visible: colour (Profile, 8 presets, or any colour from `NSColorPanel`), "Stop the script if any key is pressed" and "Repeat while held".
 
 ### Other screens
