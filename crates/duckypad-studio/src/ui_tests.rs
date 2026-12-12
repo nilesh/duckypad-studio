@@ -226,3 +226,34 @@ fn save_stops_when_the_device_changed(cx: &mut TestAppContext) {
         );
     });
 }
+
+#[gpui_kit::test]
+fn undo_puts_back_the_name_and_the_field(cx: &mut TestAppContext) {
+    let (rig, cx) = open(cx);
+    read(&rig, cx);
+    let key = KeyId::new(2).unwrap();
+    let before = rig
+        .studio
+        .read_with(cx, |s, _| s.ws.config().unwrap().key_name(key));
+    rig.studio.update_in(cx, |s, window, cx| {
+        s.select_key(key, window, cx);
+        let input = s.name_input.clone();
+        input.update(cx, |i, cx| {
+            i.set_value("", window, cx);
+            i.focus(window, cx);
+        });
+    });
+    cx.simulate_input("Zoom");
+    settle(cx);
+    rig.studio.update_in(cx, |s, window, cx| s.undo(window, cx));
+    settle(cx);
+    rig.studio.read_with(cx, |s, cx| {
+        assert!(!s.ws.is_edited());
+        assert_eq!(s.ws.config().unwrap().key_name(key), before);
+        assert_eq!(
+            s.name_input.read(cx).value().as_ref(),
+            before.as_deref().unwrap_or_default()
+        );
+        assert_eq!(s.ws.redo_label(), Some("key 2 name"));
+    });
+}

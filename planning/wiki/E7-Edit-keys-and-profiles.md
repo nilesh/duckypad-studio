@@ -51,5 +51,6 @@ flowchart LR
 | DPS-089 | Device settings and keymaps | Ready |
 | DPS-090 | Permissions onboarding | Ready |
 | DPS-091 | Help screen with app topics | Ready |
+| DPS-092 | Undo and revert all edits | Ready |
 
 Issue numbers are added when the issues are created (`planning/publish.sh`).

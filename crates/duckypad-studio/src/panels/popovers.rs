@@ -761,3 +761,98 @@ pub fn device_panel(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
         cx,
     )
 }
+
+/// One row of the undo menu (TitleBar.dc.html): label left, shortcut right.
+fn menu_row(
+    id: &'static str,
+    label: String,
+    shortcut: &'static str,
+    enabled: bool,
+    color: u32,
+) -> Stateful<Div> {
+    h_flex()
+        .id(id)
+        .px(px(10.))
+        .py(px(7.))
+        .gap(px(8.))
+        .rounded(px(6.))
+        .justify_between()
+        .text_size(px(13.))
+        .text_color(c(if enabled { color } else { 0x8E8E94 }))
+        .when(enabled, |el| el.hover(|el| el.bg(c(BLUE_TINT))))
+        .child(div().min_w_0().truncate().child(label))
+        .child(
+            div()
+                .text_color(c(if enabled { MUTED } else { 0x8E8E94 }))
+                .child(shortcut),
+        )
+}
+
+/// Undo, redo and revert all (DPS-092, TitleBar.dc.html).
+pub fn undo_menu(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
+    let undo = s.ws.undo_label().map(str::to_string);
+    let redo = s.ws.redo_label().map(str::to_string);
+    let can_revert = s.ws.is_edited();
+    let editable = s.can_edit();
+    close_on_outside(
+        popover()
+            .w(px(260.))
+            .rounded(px(10.))
+            .p(px(6.))
+            .flex()
+            .flex_col()
+            .gap(px(2.)),
+        cx,
+    )
+    .child(
+        menu_row(
+            "undo-row",
+            undo.as_ref()
+                .map_or("Undo".to_string(), |l| format!("Undo {l}")),
+            "⌘Z",
+            editable && undo.is_some(),
+            INK,
+        )
+        .when(editable && undo.is_some(), |el| {
+            el.on_click(cx.listener(|s, _, window, cx| s.undo(window, cx)))
+        }),
+    )
+    .child(
+        menu_row(
+            "redo-row",
+            redo.as_ref()
+                .map_or("Redo".to_string(), |l| format!("Redo {l}")),
+            "⇧⌘Z",
+            editable && redo.is_some(),
+            INK,
+        )
+        .when(editable && redo.is_some(), |el| {
+            el.on_click(cx.listener(|s, _, window, cx| s.redo(window, cx)))
+        }),
+    )
+    .child(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(c(BORDER_SOFT)))
+    .child(
+        menu_row(
+            "revert-row",
+            "Revert all changes…".to_string(),
+            "",
+            editable && can_revert,
+            RED,
+        )
+        .when(editable && can_revert, |el| {
+            el.on_click(cx.listener(|s, _, window, cx| s.revert(window, cx)))
+        }),
+    )
+    .child(
+        div()
+            .mx(px(10.))
+            .mt(px(2.))
+            .mb(px(4.))
+            .text_size(px(12.))
+            .line_height(px(16.))
+            .text_color(c(MUTED))
+            .child(
+                "Revert returns every profile to what was read from the duckyPad. You can undo it.",
+            ),
+    )
+}

@@ -52,6 +52,9 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
     };
     let can_save = s.ws.is_loaded() && s.busy.is_none() && st.can_write && changes > 0;
     let device_open = s.popover == Some(Pop::Device);
+    let undo_open = s.popover == Some(Pop::Undo);
+    let has_history =
+        s.ws.undo_label().is_some() || s.ws.redo_label().is_some() || s.ws.is_edited();
 
     TitleBar::new()
         .h(px(HEIGHT))
@@ -135,6 +138,42 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                                 div().absolute().top(px(40.)).right(px(0.)).child(deferred(
                                     anchored().child(popovers::device_panel(s, cx)),
                                 )),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .child(
+                            h_flex()
+                                .id("undo-menu")
+                                .size(px(32.))
+                                .justify_center()
+                                .rounded(px(7.))
+                                .border_1()
+                                .border_color(c(BORDER))
+                                .bg(c(0xFFFFFF))
+                                .when(!has_history, |el| el.opacity(0.4))
+                                .child(lucide("undo-2").size(px(15.)).text_color(c(INK)))
+                                .tooltip(|window, cx| {
+                                    gpui_kit::component::tooltip::Tooltip::new(
+                                        "Undo or revert changes",
+                                    )
+                                    .build(window, cx)
+                                })
+                                .when(has_history, |el| {
+                                    el.on_click(
+                                        cx.listener(|s, _, _, cx| s.toggle_popover(Pop::Undo, cx)),
+                                    )
+                                }),
+                        )
+                        .when(undo_open, |el| {
+                            el.child(
+                                div()
+                                    .absolute()
+                                    .top(px(40.))
+                                    .right(px(0.))
+                                    .child(deferred(anchored().child(popovers::undo_menu(s, cx)))),
                             )
                         }),
                 )

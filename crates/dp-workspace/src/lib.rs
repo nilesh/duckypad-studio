@@ -9,6 +9,7 @@
 mod backups;
 mod diagnostics;
 mod help;
+mod history;
 mod keymaps;
 mod view;
 
@@ -22,6 +23,8 @@ use dp_sync::{CompileProblem, Plan};
 pub use backups::{FileChange, compare};
 pub use diagnostics::{CODE_LIMIT, CompiledInfo, Diagnostic, diagnose};
 pub use help::{HelpTopic, TOPICS, search as search_help};
+pub use history::MAX_UNDO_STEPS;
+use history::{Group, History, State};
 pub use keymaps::{KEYMAPS, layout_name};
 pub use view::{KeyView, OLED_NAME_CHARS, shown_name};
 
@@ -122,7 +125,10 @@ pub struct Workspace {
     profile: Option<String>,
     key: Option<KeyId>,
     diagnostics: BTreeMap<ScriptId, Diagnostic>,
+    /// Diagnostics of the card as read, so revert needs no recompile.
+    base_diagnostics: BTreeMap<ScriptId, Diagnostic>,
     generation: u64,
+    history: History,
 }
 
 impl Workspace {
@@ -173,10 +179,12 @@ impl Workspace {
         self.base = Some(loaded.card.clone());
         self.card = Some(loaded.card);
         self.source = Some(loaded.source);
+        self.base_diagnostics = loaded.diagnostics.clone();
         self.diagnostics = loaded.diagnostics;
         self.profile = first;
         self.key = KeyId::new(1).ok();
         self.generation += 1;
+        self.history.clear();
     }
 
     /// `prepare` then `install`, for tests and small cards.
@@ -223,20 +231,103 @@ impl Workspace {
         out
     }
 
-    /// Throws away every edit.
+    /// Throws away every edit, as one undoable step. The selection stays when
+    /// the selected profile exists on the card as read.
     pub fn revert(&mut self) {
-        if let Some(base) = self.base.clone() {
-            let source = self.source.clone();
-            let profile = self.profile.clone();
-            let key = self.key;
-            if let Some(source) = source {
-                self.load(base, source);
+        let Some(base) = self.base.clone() else {
+            return;
+        };
+        let _ = self.record("revert all changes", None, |w| {
+            w.card = Some(base);
+            w.diagnostics = w.base_diagnostics.clone();
+            w.generation += 1;
+            if !w.profile.as_ref().is_some_and(|p| w.has_profile(p)) {
+                w.profile = w
+                    .profiles()
+                    .into_iter()
+                    .find(|p| p.loaded_by_firmware)
+                    .map(|p| p.name);
             }
-            if profile.as_ref().is_some_and(|p| self.has_profile(p)) {
-                self.profile = profile;
+            Ok(())
+        });
+    }
+
+    // ---- undo (DPS-092) ----
+
+    fn snapshot(&self) -> Option<State> {
+        Some(State {
+            card: self.card.clone()?,
+            diagnostics: self.diagnostics.clone(),
+            profile: self.profile.clone(),
+            key: self.key,
+        })
+    }
+
+    fn restore(&mut self, s: State) {
+        self.card = Some(s.card);
+        self.diagnostics = s.diagnostics;
+        self.profile = s.profile;
+        self.key = s.key;
+        // Compile results still in flight belong to the state left behind.
+        self.generation += 1;
+    }
+
+    /// Runs one edit. If it changed the card, the state from before it
+    /// becomes an undo step; if it failed, the state from before is put back.
+    fn record<T>(
+        &mut self,
+        label: impl Into<String>,
+        group: Option<Group>,
+        edit: impl FnOnce(&mut Self) -> Result<T, EditError>,
+    ) -> Result<T, EditError> {
+        let before = self.snapshot();
+        match edit(self) {
+            Ok(out) => {
+                if let Some(before) = before
+                    && self.card.as_ref() != Some(&before.card)
+                {
+                    self.history.push(label.into(), group, before);
+                }
+                Ok(out)
             }
-            self.key = key.or(self.key);
+            Err(e) => {
+                if let Some(before) = before
+                    && self.card.as_ref() != Some(&before.card)
+                {
+                    self.restore(before);
+                }
+                Err(e)
+            }
         }
+    }
+
+    /// Goes back one step. Returns what was undone, for example
+    /// `key 3 colour`, or `None` when there is nothing to undo.
+    pub fn undo(&mut self) -> Option<String> {
+        let now = self.snapshot()?;
+        let (label, state) = self.history.undo(now)?;
+        self.restore(state);
+        Some(label)
+    }
+
+    /// Replays the step last undone. Any new edit clears what can be redone.
+    pub fn redo(&mut self) -> Option<String> {
+        let now = self.snapshot()?;
+        let (label, state) = self.history.redo(now)?;
+        self.restore(state);
+        Some(label)
+    }
+
+    pub fn undo_label(&self) -> Option<&str> {
+        self.history.undo_label()
+    }
+
+    pub fn redo_label(&self) -> Option<&str> {
+        self.history.redo_label()
+    }
+
+    fn key_label(key: KeyId, what: &str) -> String {
+        format!("key {} {what}", key.get())
     }
 
     /// Replaces the card as read with a fresh read of the device and keeps the
@@ -251,12 +342,15 @@ impl Workspace {
     /// Nothing is written until the normal save (DPS-088).
     pub fn load_as_edit(&mut self, card: Card) {
         let loaded = Self::prepare(card, Source::Folder(PathBuf::new()));
-        self.card = Some(loaded.card);
-        self.diagnostics = loaded.diagnostics;
-        self.generation += 1;
-        if !self.profile.as_ref().is_some_and(|p| self.has_profile(p)) {
-            self.profile = self.profiles().into_iter().next().map(|p| p.name);
-        }
+        let _ = self.record("restore backup", None, |w| {
+            w.card = Some(loaded.card);
+            w.diagnostics = loaded.diagnostics;
+            w.generation += 1;
+            if !w.profile.as_ref().is_some_and(|p| w.has_profile(p)) {
+                w.profile = w.profiles().into_iter().next().map(|p| p.name);
+            }
+            Ok(())
+        });
     }
 
     // ---- selection ----
@@ -281,6 +375,7 @@ impl Workspace {
             return Err(ModelError::NoSuchProfile(name.to_string()).into());
         }
         self.profile = Some(name.to_string());
+        self.history.close_group();
         Ok(())
     }
 
@@ -290,6 +385,7 @@ impl Workspace {
 
     pub fn select_key(&mut self, key: KeyId) {
         self.key = Some(key);
+        self.history.close_group();
     }
 
     // ---- reading ----
@@ -348,64 +444,81 @@ impl Workspace {
         let trimmed: String = name.trim().chars().take(OLED_NAME_CHARS).collect();
         let trimmed = trimmed.trim_end().to_string();
         let value = (!trimmed.is_empty()).then_some(trimmed);
-        self.edit_config(|c| c.set_key_name(key, value.as_deref()))
+        let group = self.profile.clone().map(|p| Group::KeyName(p, key));
+        self.record(Self::key_label(key, "name"), group, |w| {
+            w.edit_config(|c| c.set_key_name(key, value.as_deref()))
+        })
     }
 
     pub fn set_key_color(&mut self, key: KeyId, color: Option<Rgb>) -> Result<(), EditError> {
-        self.edit_config(|c| {
-            c.set_key_color(key, color);
-            Ok(())
+        self.record(Self::key_label(key, "colour"), None, |w| {
+            w.edit_config(|c| {
+                c.set_key_color(key, color);
+                Ok(())
+            })
         })
     }
 
     /// Changes a key flag and returns the jobs to recompile that key, since
     /// the flags become part of its bytecode.
     pub fn set_allow_abort(&mut self, key: KeyId, on: bool) -> Result<Vec<Job>, EditError> {
-        self.edit_config(|c| {
-            c.set_allow_abort(key, on);
-            Ok(())
-        })?;
-        self.key_jobs(key)
+        self.record(Self::key_label(key, "stop option"), None, |w| {
+            w.edit_config(|c| {
+                c.set_allow_abort(key, on);
+                Ok(())
+            })?;
+            w.key_jobs(key)
+        })
     }
 
     pub fn set_dont_repeat(&mut self, key: KeyId, on: bool) -> Result<Vec<Job>, EditError> {
-        self.edit_config(|c| {
-            c.set_dont_repeat(key, on);
-            Ok(())
-        })?;
-        self.key_jobs(key)
+        self.record(Self::key_label(key, "repeat option"), None, |w| {
+            w.edit_config(|c| {
+                c.set_dont_repeat(key, on);
+                Ok(())
+            })?;
+            w.key_jobs(key)
+        })
     }
 
     pub fn set_bg_color(&mut self, color: Rgb) -> Result<(), EditError> {
-        self.edit_config(|c| {
-            c.set_bg_color(color);
-            Ok(())
+        self.record("profile colour", None, |w| {
+            w.edit_config(|c| {
+                c.set_bg_color(color);
+                Ok(())
+            })
         })
     }
 
     pub fn set_keydown_color(&mut self, color: Option<Rgb>) -> Result<(), EditError> {
-        self.edit_config(|c| {
-            c.set_keydown_color(color);
-            Ok(())
+        self.record("key-down colour", None, |w| {
+            w.edit_config(|c| {
+                c.set_keydown_color(color);
+                Ok(())
+            })
         })
     }
 
     pub fn set_dim_unused(&mut self, dim: bool) -> Result<(), EditError> {
-        self.edit_config(|c| {
-            c.set_dim_unused(dim);
-            Ok(())
+        self.record("dim unused keys", None, |w| {
+            w.edit_config(|c| {
+                c.set_dim_unused(dim);
+                Ok(())
+            })
         })
     }
 
     /// Removes the key's scripts, bytecode and settings.
     pub fn clear_key(&mut self, key: KeyId) -> Result<(), EditError> {
-        let profile = self.profile.clone().ok_or(EditError::NoProfile)?;
-        let card = self.card.as_mut().ok_or(EditError::NothingLoaded)?;
-        card.clear_key(&profile, key)?;
-        for kind in [ScriptKind::Press, ScriptKind::Release] {
-            self.diagnostics.remove(&(profile.clone(), key, kind));
-        }
-        Ok(())
+        self.record(format!("clear key {}", key.get()), None, |w| {
+            let profile = w.profile.clone().ok_or(EditError::NoProfile)?;
+            let card = w.card.as_mut().ok_or(EditError::NothingLoaded)?;
+            card.clear_key(&profile, key)?;
+            for kind in [ScriptKind::Press, ScriptKind::Release] {
+                w.diagnostics.remove(&(profile.clone(), key, kind));
+            }
+            Ok(())
+        })
     }
 
     /// Stores the script text and returns the compile job for it. The stored
@@ -417,18 +530,28 @@ impl Workspace {
         text: &str,
     ) -> Result<Option<Job>, EditError> {
         let profile = self.profile.clone().ok_or(EditError::NoProfile)?;
-        let card = self.card.as_mut().ok_or(EditError::NothingLoaded)?;
-        let before = card.script(&profile, key, kind)?.unwrap_or_default();
-        if before == text {
-            return Ok(None);
-        }
-        card.set_script(&profile, key, kind, text)?;
-        if kind == ScriptKind::Release && text.is_empty() {
-            self.diagnostics.remove(&(profile, key, kind));
-            return Ok(None);
-        }
-        self.generation += 1;
-        Ok(self.job(&profile, key, kind))
+        let label = Self::key_label(
+            key,
+            match kind {
+                ScriptKind::Press => "script",
+                ScriptKind::Release => "release script",
+            },
+        );
+        let group = Group::Script(profile.clone(), key, kind);
+        self.record(label, Some(group), |w| {
+            let card = w.card.as_mut().ok_or(EditError::NothingLoaded)?;
+            let before = card.script(&profile, key, kind)?.unwrap_or_default();
+            if before == text {
+                return Ok(None);
+            }
+            card.set_script(&profile, key, kind, text)?;
+            if kind == ScriptKind::Release && text.is_empty() {
+                w.diagnostics.remove(&(profile, key, kind));
+                return Ok(None);
+            }
+            w.generation += 1;
+            Ok(w.job(&profile, key, kind))
+        })
     }
 
     fn job(&self, profile: &str, key: KeyId, kind: ScriptKind) -> Option<Job> {
@@ -500,11 +623,13 @@ impl Workspace {
         if self.loaded_count() >= MAX_PROFILES {
             return Err(EditError::TooManyProfiles);
         }
-        let card = self.card.as_mut().ok_or(EditError::NothingLoaded)?;
-        card.add_profile(&n)?;
-        self.profile = Some(n.to_string());
-        self.key = KeyId::new(1).ok();
-        Ok(())
+        self.record(format!("new profile {n}"), None, |w| {
+            let card = w.card.as_mut().ok_or(EditError::NothingLoaded)?;
+            card.add_profile(&n)?;
+            w.profile = Some(n.to_string());
+            w.key = KeyId::new(1).ok();
+            Ok(())
+        })
     }
 
     pub fn duplicate_profile(&mut self, from: &str, to: &str) -> Result<(), EditError> {
@@ -512,23 +637,27 @@ impl Workspace {
         if self.loaded_count() >= MAX_PROFILES {
             return Err(EditError::TooManyProfiles);
         }
-        let card = self.card.as_mut().ok_or(EditError::NothingLoaded)?;
-        card.duplicate_profile(from, &n)?;
-        self.copy_diagnostics(from, n.as_str());
-        self.profile = Some(n.to_string());
-        Ok(())
+        self.record(format!("duplicate {from}"), None, |w| {
+            let card = w.card.as_mut().ok_or(EditError::NothingLoaded)?;
+            card.duplicate_profile(from, &n)?;
+            w.copy_diagnostics(from, n.as_str());
+            w.profile = Some(n.to_string());
+            Ok(())
+        })
     }
 
     pub fn rename_profile(&mut self, from: &str, to: &str) -> Result<(), EditError> {
         let n = Self::profile_name(to)?;
-        let card = self.card.as_mut().ok_or(EditError::NothingLoaded)?;
-        card.rename_profile(from, &n)?;
-        self.copy_diagnostics(from, n.as_str());
-        self.diagnostics.retain(|(p, _, _), _| p != from);
-        if self.profile.as_deref() == Some(from) {
-            self.profile = Some(n.to_string());
-        }
-        Ok(())
+        self.record(format!("rename {from}"), None, |w| {
+            let card = w.card.as_mut().ok_or(EditError::NothingLoaded)?;
+            card.rename_profile(from, &n)?;
+            w.copy_diagnostics(from, n.as_str());
+            w.diagnostics.retain(|(p, _, _), _| p != from);
+            if w.profile.as_deref() == Some(from) {
+                w.profile = Some(n.to_string());
+            }
+            Ok(())
+        })
     }
 
     fn copy_diagnostics(&mut self, from: &str, to: &str) {
@@ -546,16 +675,18 @@ impl Workspace {
     pub fn delete_profile(&mut self, name: &str) -> Result<(), EditError> {
         let order: Vec<String> = self.profiles().into_iter().map(|p| p.name).collect();
         let idx = order.iter().position(|p| p == name);
-        let card = self.card.as_mut().ok_or(EditError::NothingLoaded)?;
-        card.delete_profile(name)?;
-        self.diagnostics.retain(|(p, _, _), _| p != name);
-        if self.profile.as_deref() == Some(name) {
-            let rest: Vec<String> = order.into_iter().filter(|p| p != name).collect();
-            self.profile = idx
-                .and_then(|i| rest.get(i).or_else(|| rest.last()))
-                .cloned();
-        }
-        Ok(())
+        self.record(format!("delete {name}"), None, |w| {
+            let card = w.card.as_mut().ok_or(EditError::NothingLoaded)?;
+            card.delete_profile(name)?;
+            w.diagnostics.retain(|(p, _, _), _| p != name);
+            if w.profile.as_deref() == Some(name) {
+                let rest: Vec<String> = order.into_iter().filter(|p| p != name).collect();
+                w.profile = idx
+                    .and_then(|i| rest.get(i).or_else(|| rest.last()))
+                    .cloned();
+            }
+            Ok(())
+        })
     }
 
     /// Moves a profile `by` places (negative is up). Clamped at the ends.
@@ -576,21 +707,25 @@ impl Workspace {
             .map(ProfileName::new)
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| EditError::Model(e.into()))?;
-        let card = self.card.as_mut().ok_or(EditError::NothingLoaded)?;
-        card.reorder_profiles(&names)?;
-        Ok(())
+        self.record("profile order", None, |w| {
+            let card = w.card.as_mut().ok_or(EditError::NothingLoaded)?;
+            card.reorder_profiles(&names)?;
+            Ok(())
+        })
     }
 
     // ---- keymaps (DPS-089) ----
 
     pub fn add_keymap(&mut self, file_name: &str, text: &str) -> Result<(), EditError> {
         dp_model::Keymap::parse(file_name, text)?;
-        let card = self.card.as_mut().ok_or(EditError::NothingLoaded)?;
-        card.set_file(
-            &format!("{}/{file_name}", dp_model::KEYMAPS_DIR),
-            text.as_bytes().to_vec(),
-        );
-        Ok(())
+        self.record(format!("add keymap {file_name}"), None, |w| {
+            let card = w.card.as_mut().ok_or(EditError::NothingLoaded)?;
+            card.set_file(
+                &format!("{}/{file_name}", dp_model::KEYMAPS_DIR),
+                text.as_bytes().to_vec(),
+            );
+            Ok(())
+        })
     }
 
     // ---- saving (DPS-087) ----

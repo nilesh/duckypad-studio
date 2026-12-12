@@ -17,7 +17,7 @@ use gpui_kit::*;
 
 use crate::studio::Studio;
 
-actions!(duckypad_studio, [Quit, CloseWindow]);
+actions!(duckypad_studio, [Quit, CloseWindow, Undo, Redo, RevertAll]);
 
 /// The main window's view, for app-level actions (Quit).
 struct MainView(WindowHandle<gpui_kit::component::Root>, WeakEntity<Studio>);
@@ -44,6 +44,19 @@ fn quit(cx: &mut App) {
     }
 }
 
+/// Runs `f` on the main window's Studio, if the window is open.
+fn with_studio(cx: &mut App, f: impl FnOnce(&mut Studio, &mut Window, &mut Context<Studio>)) {
+    let Some(MainView(window, studio)) = cx
+        .try_global::<MainView>()
+        .map(|m| MainView(m.0, m.1.clone()))
+    else {
+        return;
+    };
+    let _ = window.update(cx, |_, window, cx| {
+        let _ = studio.update(cx, |s, cx| f(s, window, cx));
+    });
+}
+
 fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -59,14 +72,38 @@ fn main() {
             cx.bind_keys([
                 KeyBinding::new("cmd-q", Quit, None),
                 KeyBinding::new("cmd-w", CloseWindow, None),
+                // A focused text field binds Cmd+Z in its own context and
+                // undoes its typing first (DPS-092).
+                KeyBinding::new("cmd-z", Undo, None),
+                KeyBinding::new("cmd-shift-z", Redo, None),
             ]);
             cx.on_action(|_: &Quit, cx| quit(cx));
             cx.on_action(|_: &CloseWindow, cx| quit(cx));
-            cx.set_menus([Menu {
-                name: "duckyPad Studio".into(),
-                items: vec![MenuItem::action("Quit duckyPad Studio", Quit)],
-                disabled: false,
-            }]);
+            cx.on_action(|_: &Undo, cx| with_studio(cx, |s, w, cx| s.undo(w, cx)));
+            cx.on_action(|_: &Redo, cx| with_studio(cx, |s, w, cx| s.redo(w, cx)));
+            cx.on_action(|_: &RevertAll, cx| with_studio(cx, |s, w, cx| s.revert(w, cx)));
+            cx.set_menus([
+                Menu {
+                    name: "duckyPad Studio".into(),
+                    items: vec![MenuItem::action("Quit duckyPad Studio", Quit)],
+                    disabled: false,
+                },
+                Menu {
+                    name: "Edit".into(),
+                    items: vec![
+                        MenuItem::action("Undo", Undo),
+                        MenuItem::action("Redo", Redo),
+                        MenuItem::separator(),
+                        MenuItem::action("Cut", gpui_kit::component::input::Cut),
+                        MenuItem::action("Copy", gpui_kit::component::input::Copy),
+                        MenuItem::action("Paste", gpui_kit::component::input::Paste),
+                        MenuItem::action("Select All", gpui_kit::component::input::SelectAll),
+                        MenuItem::separator(),
+                        MenuItem::action("Revert All Changes…", RevertAll),
+                    ],
+                    disabled: false,
+                },
+            ]);
             // Closing the last window quits, as for a single-window utility.
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {

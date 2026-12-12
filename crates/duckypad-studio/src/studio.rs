@@ -25,6 +25,8 @@ pub enum Pop {
     Profiles,
     Settings,
     Device,
+    /// Undo, redo and revert all, next to Save (DPS-092).
+    Undo,
 }
 
 /// The profile menu's inline modes (ProfileMenu.dc.html).
@@ -857,15 +859,66 @@ impl Studio {
         .detach();
     }
 
+    /// True while edits may change: nothing is being read or written.
+    pub fn can_edit(&self) -> bool {
+        self.busy.is_none() && self.sheet.is_none()
+    }
+
+    /// Undo the last edit (DPS-092). Text fields with focus undo their own
+    /// typing first; this runs when they don't handle Cmd+Z.
+    pub fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_edit() {
+            return;
+        }
+        self.close_popover(cx);
+        if let Some(what) = self.ws.undo() {
+            tracing::info!(what, "undo");
+            self.sync_inputs(window, cx);
+            cx.notify();
+        }
+    }
+
+    pub fn redo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_edit() {
+            return;
+        }
+        self.close_popover(cx);
+        if let Some(what) = self.ws.redo() {
+            tracing::info!(what, "redo");
+            self.sync_inputs(window, cx);
+            cx.notify();
+        }
+    }
+
+    /// Revert all changes, after a confirmation. Undoable (DPS-092).
     pub fn revert(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_popover(cx);
+        if !self.can_edit() || !self.ws.is_edited() {
+            return;
+        }
+        let n = self.change_count();
+        let when = self
+            .snapshot_at
+            .clone()
+            .map(|t| format!(" at {t}"))
+            .unwrap_or_default();
+        let what = match self.ws.source() {
+            Some(dp_workspace::Source::Device { .. }) => {
+                format!("what was read from the duckyPad{when}")
+            }
+            _ => "the card folder as opened".to_string(),
+        };
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let this = this.clone();
             alert
                 .confirm()
-                .title("Revert all edits?")
-                .description("This puts every key and profile back as it was read.")
-                .ok_text("Revert")
+                .title("Revert all changes?")
+                .description(format!(
+                    "{n} changed {} go back to {what}. You can undo this with Cmd+Z.",
+                    if n == 1 { "file" } else { "files" }
+                ))
+                .ok_text("Revert all")
                 .on_ok(move |_, window, cx| {
                     this.update(cx, |s, cx| {
                         s.ws.revert();

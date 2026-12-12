@@ -410,6 +410,9 @@ STORIES = [
           "macOS permissions are confusing; the spike saw a first-run refusal.", ["Explain, check, deep-link to System Settings, fallback"], ["Denied permission shows steps and a retry"]),
     draft("DPS-091", "E7", "Help screen with app topics", ME, "help inside the app", "I don't need a browser",
           "Help ships as bundled Markdown.", ["Help screen, search, app topics"], ["Search for 'save' finds the Saving topic"]),
+    draft("DPS-092", "E7", "Undo and revert all edits", ME, "to undo my last edit or throw away every unsaved edit", "a mistake never needs a backup restore",
+          "Nilesh found no way to step back an edit or discard all edits before saving (12 Dec 2026).", ["Edit history in dp-workspace; icon button with a menu next to Save; Edit menu; Cmd+Z and Shift+Cmd+Z"],
+          ["Undo after a colour change restores the old colour", "Revert all asks first, then leaves no changes"]),
 
     # ---------------- E8 ----------------
     draft("DPS-100", "E8", "Input Monitoring check and request", ME, "the app to check Input Monitoring before talking to the device", "errors are explained",

@@ -383,3 +383,135 @@ fn add_keymap_writes_to_keymaps_folder() {
     );
     assert!(w.add_keymap("dpkm_Bad.txt", "not a keymap").is_err());
 }
+
+// ---- undo and revert (DPS-092) ----
+
+fn color(w: &Workspace, k: u8) -> Option<Rgb> {
+    w.config().unwrap().key_color(key(k))
+}
+
+#[test]
+fn undo_redo_key_color() {
+    let mut w = loaded();
+    let before = color(&w, 1);
+    w.set_key_color(key(1), Some(Rgb(0, 0, 255))).unwrap();
+    assert_eq!(w.undo_label(), Some("key 1 colour"));
+    assert_eq!(w.undo().as_deref(), Some("key 1 colour"));
+    assert_eq!(color(&w, 1), before);
+    assert!(!w.is_edited());
+    assert_eq!(w.redo_label(), Some("key 1 colour"));
+    w.redo();
+    assert_eq!(color(&w, 1), Some(Rgb(0, 0, 255)));
+    assert_eq!(w.redo_label(), None);
+}
+
+#[test]
+fn typing_in_one_field_is_one_step() {
+    let mut w = loaded();
+    for name in ["Z", "Zo", "Zoo", "Zoom"] {
+        w.set_key_name(key(2), name).unwrap();
+    }
+    w.undo();
+    assert_eq!(
+        w.config().unwrap().key_name(key(2)).as_deref(),
+        Some("Eight")
+    );
+    assert_eq!(w.undo_label(), None);
+}
+
+#[test]
+fn another_edit_between_typing_makes_two_steps() {
+    let mut w = loaded();
+    w.set_key_name(key(2), "Ab").unwrap();
+    w.set_key_color(key(2), Some(Rgb(1, 2, 3))).unwrap();
+    w.set_key_name(key(2), "Abc").unwrap();
+    w.undo();
+    assert_eq!(w.config().unwrap().key_name(key(2)).as_deref(), Some("Ab"));
+    w.undo();
+    w.undo();
+    assert_eq!(
+        w.config().unwrap().key_name(key(2)).as_deref(),
+        Some("Eight")
+    );
+}
+
+#[test]
+fn a_new_edit_clears_redo() {
+    let mut w = loaded();
+    w.set_dim_unused(false).unwrap();
+    w.undo();
+    w.set_key_name(key(1), "New").unwrap();
+    assert_eq!(w.redo(), None);
+}
+
+#[test]
+fn edit_that_changes_nothing_is_not_a_step() {
+    let mut w = loaded();
+    w.set_key_name(key(1), "Seven").unwrap();
+    assert_eq!(w.undo_label(), None);
+}
+
+#[test]
+fn revert_all_is_undoable() {
+    let mut w = loaded();
+    w.set_key_name(key(1), "One").unwrap();
+    w.set_bg_color(Rgb(9, 9, 9)).unwrap();
+    w.select_key(key(2));
+    w.revert();
+    assert!(!w.is_edited());
+    assert_eq!(w.selected_key(), Some(key(2)));
+    assert_eq!(w.undo().as_deref(), Some("revert all changes"));
+    assert!(w.is_edited());
+    assert_eq!(w.config().unwrap().key_name(key(1)).as_deref(), Some("One"));
+}
+
+#[test]
+fn revert_with_no_edits_is_not_a_step() {
+    let mut w = loaded();
+    w.revert();
+    assert_eq!(w.undo_label(), None);
+}
+
+#[test]
+fn save_clears_history() {
+    let mut w = loaded();
+    w.set_key_name(key(1), "One").unwrap();
+    let saved = w.card().unwrap().clone();
+    w.after_save(saved, Source::Folder(PathBuf::from("/tmp/card")));
+    assert_eq!(w.undo_label(), None);
+    assert_eq!(w.undo(), None);
+}
+
+#[test]
+fn undo_delete_profile_restores_it() {
+    let mut w = loaded();
+    w.delete_profile("Numpad").unwrap();
+    assert_eq!(w.selected_profile(), Some("Browser"));
+    w.undo();
+    assert_eq!(w.selected_profile(), Some("Numpad"));
+    assert!(w.diagnostic(key(1), ScriptKind::Press).unwrap().is_ok());
+    assert!(!w.is_edited());
+}
+
+#[test]
+fn failed_edit_leaves_no_step() {
+    let mut w = loaded();
+    assert!(w.rename_profile("Numpad", "Browser").is_err());
+    assert_eq!(w.undo_label(), None);
+    assert!(!w.is_edited());
+}
+
+#[test]
+fn history_keeps_the_newest_steps() {
+    let mut w = loaded();
+    for i in 0..(MAX_UNDO_STEPS + 5) {
+        w.set_bg_color(Rgb((i % 250) as u8, 1, (i / 250) as u8))
+            .unwrap();
+    }
+    let mut n = 0;
+    while w.undo().is_some() {
+        n += 1;
+    }
+    assert_eq!(n, MAX_UNDO_STEPS);
+    assert!(w.is_edited());
+}
