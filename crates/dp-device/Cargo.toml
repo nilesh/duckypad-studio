@@ -1,0 +1,23 @@
+[package]
+name = "dp-device"
+description = "duckyPad (2020) device session: one owner of the HID handle, BUSY backoff, reset and re-enumerate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["hid"]
+hid = ["dp-proto/hid"]
+fake = ["dp-proto/fake"]
+
+[dependencies]
+dp-proto.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+dp-proto = { workspace = true, features = ["fake"] }
+
+[lints]
+workspace = true
