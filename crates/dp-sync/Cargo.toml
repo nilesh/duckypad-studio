@@ -1,0 +1,31 @@
+[package]
+name = "dp-sync"
+description = "duckyPad (2020) dump, backup store, diff plan, journaled apply and verify"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+fake = ["dp-device/fake", "dp-proto/fake"]
+
+[dependencies]
+dp-proto.workspace = true
+dp-device = { workspace = true, default-features = false }
+dp-model.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+md-5.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+dp-device = { workspace = true, default-features = false, features = ["fake"] }
+dp-proto = { workspace = true, features = ["fake"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true
