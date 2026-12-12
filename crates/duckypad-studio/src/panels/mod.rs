@@ -175,7 +175,9 @@ fn empty_state(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
             div()
                 .text_size(px(13.))
                 .text_color(c(MUTED))
-                .child(if st.can_use {
+                .child(if s.busy.is_some() {
+                    "Reading your duckyPad. Its profiles appear here when it is done."
+                } else if st.can_use {
                     "Read your duckyPad to see and edit its profiles. Its keys pause while it is read."
                 } else {
                     "Plug in your duckyPad, or open a copy of its SD card."
