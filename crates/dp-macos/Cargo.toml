@@ -10,8 +10,9 @@ repository.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
-objc2-app-kit = { workspace = true, features = ["std", "NSColor", "NSColorPanel", "NSColorSpace", "NSPanel", "NSResponder", "NSWindow", "NSWorkspace", "NSRunningApplication", "objc2-core-foundation"] }
-objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSEnumerator", "NSNotification", "NSOperation", "NSString", "NSObject", "block2"] }
+objc2-app-kit = { workspace = true, features = ["std", "NSColor", "NSColorPanel", "NSColorSpace", "NSPanel", "NSResponder", "NSWindow", "NSWorkspace", "NSRunningApplication", "NSStatusBar", "NSStatusItem", "NSStatusBarButton", "NSButton", "NSControl", "NSView", "NSMenu", "NSMenuItem", "NSImage", "NSCell", "NSApplication", "objc2-core-foundation"] }
+objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSEnumerator", "NSNotification", "NSOperation", "NSString", "NSObject", "NSData", "NSGeometry", "NSBundle", "NSError", "block2"] }
+objc2-service-management.workspace = true
 block2.workspace = true
 tracing.workspace = true
 

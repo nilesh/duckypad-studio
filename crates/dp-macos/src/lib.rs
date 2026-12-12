@@ -5,8 +5,11 @@
 //! says it is missing, explains why, and keeps folder editing working without
 //! it (DPS-090).
 
+pub mod app;
 pub mod color_panel;
 pub mod frontmost;
+pub mod login_item;
+pub mod status_item;
 
 /// Whether the app may receive input from HID devices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

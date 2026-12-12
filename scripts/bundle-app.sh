@@ -37,6 +37,26 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 </dict></plist>
 PLIST
+# DPS-122, DEC-015: the login agent. SMAppService.agent(plistName:) finds it
+# in Contents/Library/LaunchAgents; it starts this app's own executable with
+# --launched-at-login, which opens no window. No KeepAlive: quitting stays quit.
+mkdir -p "$app/Contents/Library/LaunchAgents"
+cat > "$app/Contents/Library/LaunchAgents/$id.login.plist" <<AGENT
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$id.login</string>
+  <key>BundleProgram</key><string>Contents/MacOS/duckypad-studio</string>
+  <key>ProgramArguments</key><array>
+    <string>Contents/MacOS/duckypad-studio</string>
+    <string>--launched-at-login</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+</dict></plist>
+AGENT
+plutil -lint "$app/Contents/Library/LaunchAgents/$id.login.plist" >&2
+
 if [[ -z "${SIGN_IDENTITY:-}" ]] && security find-certificate -c "duckyPad Studio Development" >/dev/null 2>&1; then
   SIGN_IDENTITY="duckyPad Studio Development"
 fi
