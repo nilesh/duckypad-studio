@@ -192,7 +192,11 @@ impl Session {
     /// One get-info attempt with no BUSY loop, for the auto-switcher's
     /// already-on-it check (DPS-112). `None` when the device replied BUSY.
     pub fn refresh_info_once(&mut self) -> Result<Option<&DeviceInfo>, DeviceError> {
-        let reply = transact(self.transport.as_mut(), &Request::GetInfo, self.timing.reply_timeout)?;
+        let reply = transact(
+            self.transport.as_mut(),
+            &Request::GetInfo,
+            self.timing.reply_timeout,
+        )?;
         match reply.status() {
             Status::Ok => {
                 self.info = reply.device_info()?;
@@ -516,7 +520,10 @@ mod tests {
         assert_eq!(d.state().current_profile, 2);
         d.state().busy_for = 1;
         assert!(s.refresh_info_once().unwrap().is_none());
-        assert_eq!(s.refresh_info_once().unwrap().map(|i| i.current_profile), Some(2));
+        assert_eq!(
+            s.refresh_info_once().unwrap().map(|i| i.current_profile),
+            Some(2)
+        );
     }
 
     #[test]

@@ -86,6 +86,38 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                             nav("nav-keys", "Keys", "keyboard", s.screen == Screen::Editor)
                                 .on_click(cx.listener(|s, _, _, cx| s.show(Screen::Editor, cx))),
                         )
+                        .child({
+                            let mode = cx
+                                .try_global::<crate::autoswitch::AutoSwitchGlobal>()
+                                .map(|g| g.0.read(cx).mode());
+                            let (text, fg, bg) = match mode {
+                                Some(crate::autoswitch::Mode::Off) | None => {
+                                    ("Off", INK_2, SEGMENT_BG)
+                                }
+                                Some(crate::autoswitch::Mode::Paused) => {
+                                    ("Paused", AMBER_INK, AMBER_TINT)
+                                }
+                                Some(_) => ("On", GREEN_INK, GREEN_TINT),
+                            };
+                            nav(
+                                "nav-auto",
+                                "Auto-switch",
+                                "arrow-left-right",
+                                s.screen == Screen::AutoSwitch,
+                            )
+                            .child(
+                                div()
+                                    .px(px(6.))
+                                    .py(px(1.))
+                                    .rounded(px(8.))
+                                    .text_size(px(11.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(c(fg))
+                                    .bg(c(bg))
+                                    .child(text),
+                            )
+                            .on_click(cx.listener(|s, _, _, cx| s.show(Screen::AutoSwitch, cx)))
+                        })
                         .child(
                             nav(
                                 "nav-help",

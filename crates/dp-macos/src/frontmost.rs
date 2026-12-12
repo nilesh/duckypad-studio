@@ -65,7 +65,9 @@ mod imp {
         let apps = NSWorkspace::sharedWorkspace().runningApplications();
         let mut out: Vec<FrontApp> = apps
             .iter()
-            .filter(|a| a.activationPolicy() == NSApplicationActivationPolicy::Regular && !is_this_app(a))
+            .filter(|a| {
+                a.activationPolicy() == NSApplicationActivationPolicy::Regular && !is_this_app(a)
+            })
             .map(|a| describe(&a))
             .collect();
         out.sort_by_key(|a| a.name.to_lowercase());
@@ -150,7 +152,9 @@ pub struct FrontmostObserver {
 
 impl FrontmostObserver {
     pub fn start(on_change: impl Fn(FrontApp) + Send + Sync + 'static) -> Self {
-        Self { _inner: imp::start(Box::new(on_change)) }
+        Self {
+            _inner: imp::start(Box::new(on_change)),
+        }
     }
 }
 
@@ -170,7 +174,10 @@ mod tests {
 
     #[test]
     fn names_fall_back_to_the_bundle_id() {
-        assert_eq!(FrontApp::new(Some("com.example.x".into()), None).name, "com.example.x");
+        assert_eq!(
+            FrontApp::new(Some("com.example.x".into()), None).name,
+            "com.example.x"
+        );
         assert_eq!(FrontApp::new(None, Some(String::new())).name, "Unknown app");
         assert_eq!(FrontApp::new(None, Some("Ghostty".into())).name, "Ghostty");
     }
@@ -181,6 +188,9 @@ mod tests {
     fn frontmost_reports_another_app() {
         let apps = running_apps();
         assert!(!apps.is_empty());
-        assert!(apps.iter().any(|a| a.bundle_id.as_deref() == Some("com.apple.finder")));
+        assert!(
+            apps.iter()
+                .any(|a| a.bundle_id.as_deref() == Some("com.apple.finder"))
+        );
     }
 }

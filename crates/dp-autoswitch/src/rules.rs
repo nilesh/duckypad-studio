@@ -144,7 +144,7 @@ impl RuleSet {
         let hit = self
             .rules
             .iter()
-            .filter(|r| r.enabled && !r.has_window_title())
+            .filter(|r| r.enabled && !r.target.is_empty() && !r.has_window_title())
             .find(|r| r.app.matches(app));
         match hit {
             Some(rule) => Decision {
