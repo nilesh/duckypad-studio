@@ -54,7 +54,7 @@ def render(s, epic):
 
     out += ["## 4. Context & Codebase Anchors", "", "### Repo / service", "",
             "- **Repo:** nilesh/duckypad-studio", f"- **Workspace path:** {s['path']}",
-            "- **Stack:** Rust 1.97.0 stable, Cargo workspace", "",
+            "- **Stack:** Rust 1.100.1 stable, Cargo workspace", "",
             f"- **Branch:** `epic/{epic['id']}-{epic['slug']}` (one PR per epic)", "",
             "### Read these first", "", bullets(s.get("read", [])), "",
             "### Expected change surface", "", bullets(s.get("change", [s['path']])), "",
