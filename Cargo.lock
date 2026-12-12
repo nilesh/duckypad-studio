@@ -1732,6 +1732,7 @@ dependencies = [
 name = "duckypad-studio"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "chrono",
  "dp-device",
  "dp-macos",
@@ -1741,6 +1742,7 @@ dependencies = [
  "dp-sync",
  "dp-workspace",
  "gpui-kit",
+ "lsp-types",
  "tempfile",
  "tracing",
  "tracing-subscriber",

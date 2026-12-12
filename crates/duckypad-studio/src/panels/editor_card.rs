@@ -134,8 +134,6 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
         .unwrap_or_default();
 
     let script_box = v_flex()
-        .flex_1()
-        .min_h(px(240.))
         .border_1()
         .border_color(c(BORDER_SOFT))
         .rounded(px(10.))
@@ -171,10 +169,30 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                         ),
                 )
                 .child(div().flex_1())
-                .child(status),
+                .child(status)
+                .child(
+                    h_flex()
+                        .id("open-script-window")
+                        .size(px(28.))
+                        .ml(px(4.))
+                        .justify_center()
+                        .rounded(px(6.))
+                        .border_1()
+                        .border_color(c(BORDER))
+                        .bg(c(0xFFFFFF))
+                        .child(lucide("maximize-2").size(px(14.)).text_color(c(INK)))
+                        .tooltip(|window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(
+                                "Open in a large editor (Shift+Cmd+E)",
+                            )
+                            .build(window, cx)
+                        })
+                        .on_click(cx.listener(|s, _, _, cx| s.open_script_window(cx))),
+                ),
         )
         .child(
-            div().flex_1().min_h_0().bg(c(0xFFFFFF)).py(px(8.)).child(
+            // 8 lines of 14 px code, then it scrolls (DPS-094).
+            div().h(px(200.)).bg(c(0xFFFFFF)).py(px(8.)).child(
                 Editor::new(&s.editor)
                     .h(relative(1.))
                     .bordered(false)

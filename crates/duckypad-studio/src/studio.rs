@@ -107,6 +107,8 @@ pub struct Studio {
     pub main_window: AnyWindowHandle,
     /// The Save window (a sheet on the main window) and the Backups window.
     save_window: Option<WindowHandle<gpui_kit::component::Root>>,
+    /// The script editor window (DPS-094).
+    script_window: Option<WindowHandle<gpui_kit::component::Root>>,
     backups_window: Option<WindowHandle<gpui_kit::component::Root>>,
     pub name_input: Entity<InputState>,
     pub key_color_input: Entity<InputState>,
@@ -315,6 +317,7 @@ impl Studio {
             backup_detail: None,
             main_window: window.window_handle(),
             save_window: None,
+            script_window: None,
             backups_window: None,
             name_input,
             key_color_input,
@@ -618,50 +621,7 @@ impl Studio {
             .selected_key()
             .and_then(|k| self.ws.diagnostic(k, self.tab))
             .cloned();
-        let text = self.editor.read(cx).value().to_string();
-        self.editor.update(cx, |s, cx| {
-            let rope = s.text().clone();
-            if let Some(set) = s.diagnostics_mut() {
-                set.reset(&rope);
-                if let Some(d) = &diag {
-                    let mut marks: Vec<(usize, String, DiagnosticSeverity)> = d
-                        .lints
-                        .iter()
-                        .filter(|l| l.line > 0)
-                        .map(|l| {
-                            let sev = match l.level {
-                                dp_script::LintLevel::Error => DiagnosticSeverity::Error,
-                                dp_script::LintLevel::Warning => DiagnosticSeverity::Warning,
-                                dp_script::LintLevel::Hint => DiagnosticSeverity::Hint,
-                            };
-                            (l.line, l.message.clone(), sev)
-                        })
-                        .collect();
-                    if let Some((line, msg)) = &d.error
-                        && let Ok(line) = usize::try_from(*line)
-                        && line > 0
-                    {
-                        marks.push((line, msg.clone(), DiagnosticSeverity::Error));
-                    }
-                    for (line, msg, sev) in marks {
-                        let width = text
-                            .lines()
-                            .nth(line - 1)
-                            .map_or(1, |l| l.chars().count().max(1));
-                        let row = u32::try_from(line - 1).unwrap_or(u32::MAX);
-                        let col = u32::try_from(width).unwrap_or(u32::MAX);
-                        set.push(
-                            EditorDiagnostic::new(
-                                Position::new(row, 0)..Position::new(row, col),
-                                msg,
-                            )
-                            .with_severity(sev),
-                        );
-                    }
-                }
-            }
-            cx.notify();
-        });
+        mark_diagnostics(&self.editor, diag.as_ref(), cx);
     }
 
     fn on_name(
@@ -917,6 +877,67 @@ impl Studio {
             Err(e) => tracing::warn!(%e, "could not open the Backups window"),
         })
         .detach();
+    }
+
+    /// Opens the script editor window for the selected key, or brings it
+    /// forward (DPS-094).
+    pub fn open_script_window(&mut self, cx: &mut Context<Self>) {
+        if self.ws.selected_key().is_none() || !self.can_edit() {
+            return;
+        }
+        self.close_popover(cx);
+        if let Some(h) = self.script_window
+            && h.update(cx, |_, w, _| w.activate_window()).is_ok()
+        {
+            return;
+        }
+        let studio = cx.entity();
+        let bounds = self.child_bounds(size(px(1440.), px(900.)), cx);
+        let options = WindowOptions {
+            titlebar: Some(TitlebarOptions {
+                title: Some("Script editor".into()),
+                ..Default::default()
+            }),
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_min_size: Some(size(px(980.), px(600.))),
+            ..Default::default()
+        };
+        let opened = cx.open_window(options, move |window, cx| {
+            let view = cx.new(|cx| {
+                crate::panels::script_window::ScriptWindow::new(studio.clone(), window, cx)
+            });
+            cx.new(|cx| gpui_kit::component::Root::new(view, window, cx))
+        });
+        cx.spawn(async move |this, cx| match opened.await {
+            Ok(h) => {
+                let _ = this.update(cx, |s, _| s.script_window = Some(h));
+            }
+            Err(e) => tracing::warn!(%e, "could not open the script editor window"),
+        })
+        .detach();
+    }
+
+    /// Text typed in the script editor window, for the selected key.
+    pub fn script_from_window(&mut self, kind: ScriptKind, text: &str, cx: &mut Context<Self>) {
+        let Some(key) = self.ws.selected_key() else {
+            return;
+        };
+        match self.ws.set_script(key, kind, text) {
+            Ok(Some(job)) => self.schedule_compile(vec![job], cx),
+            Ok(None) => {}
+            Err(e) => tracing::warn!(%e, "script edit refused"),
+        }
+        // Show the same text in the key editor's script box.
+        if kind == self.tab {
+            let main = self.main_window;
+            let me = cx.entity();
+            cx.defer(move |cx| {
+                let _ = main.update(cx, |_, window, cx| {
+                    me.update(cx, |s, cx| s.sync_inputs(window, cx));
+                });
+            });
+        }
+        cx.notify();
     }
 
     /// Bounds of a window of `size`, centred over the main window.
@@ -1479,6 +1500,73 @@ impl Studio {
 }
 
 type SyncErrorOrResume = (SyncError, Option<(Backup, Journal)>);
+
+/// Underlines the compile error and lints of `diag` in `editor` (DPS-084),
+/// for the key editor and the script editor window.
+pub fn mark_diagnostics(
+    editor: &Entity<EditorState>,
+    diag: Option<&dp_workspace::Diagnostic>,
+    cx: &mut App,
+) {
+    let marks = diag.map(problem_lines).unwrap_or_default();
+    editor.update(cx, |s, cx| {
+        let text = s.value().to_string();
+        let rope = s.text().clone();
+        if let Some(set) = s.diagnostics_mut() {
+            set.reset(&rope);
+            for p in marks {
+                let width = text
+                    .lines()
+                    .nth(p.line - 1)
+                    .map_or(1, |l| l.chars().count().max(1));
+                let row = u32::try_from(p.line - 1).unwrap_or(u32::MAX);
+                let col = u32::try_from(width).unwrap_or(u32::MAX);
+                let sev = match p.level {
+                    dp_script::LintLevel::Error => DiagnosticSeverity::Error,
+                    dp_script::LintLevel::Warning => DiagnosticSeverity::Warning,
+                    dp_script::LintLevel::Hint => DiagnosticSeverity::Hint,
+                };
+                set.push(
+                    EditorDiagnostic::new(
+                        Position::new(row, 0)..Position::new(row, col),
+                        p.message,
+                    )
+                    .with_severity(sev),
+                );
+            }
+        }
+        cx.notify();
+    });
+}
+
+/// One line of the problems list: 1-based line, level and message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    pub line: usize,
+    pub level: dp_script::LintLevel,
+    pub message: String,
+}
+
+/// The compile error first, then lints, each with a line (DPS-094).
+pub fn problem_lines(d: &dp_workspace::Diagnostic) -> Vec<Problem> {
+    let mut out = Vec::new();
+    if let Some((line, msg)) = &d.error
+        && let Ok(line) = usize::try_from(*line)
+        && line > 0
+    {
+        out.push(Problem {
+            line,
+            level: dp_script::LintLevel::Error,
+            message: msg.clone(),
+        });
+    }
+    out.extend(d.lints.iter().filter(|l| l.line > 0).map(|l| Problem {
+        line: l.line,
+        level: l.level,
+        message: l.message.clone(),
+    }));
+    out
+}
 
 /// What the Backups window shows for the selected backup.
 pub struct BackupDetail {

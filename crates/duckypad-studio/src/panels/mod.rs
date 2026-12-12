@@ -8,6 +8,7 @@ pub mod help;
 pub mod key_settings;
 pub mod keypad;
 pub mod popovers;
+pub mod script_window;
 pub mod sheet;
 pub mod titlebar;
 

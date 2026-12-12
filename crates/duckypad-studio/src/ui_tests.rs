@@ -342,3 +342,40 @@ fn key_colour_menu_profile_colour_is_undoable(cx: &mut TestAppContext) {
         );
     });
 }
+
+#[gpui_kit::test]
+fn editor_window_edits_reach_the_workspace(cx: &mut TestAppContext) {
+    let (rig, cx) = open(cx);
+    read(&rig, cx);
+    let key = KeyId::new(1).unwrap();
+    rig.studio.update_in(cx, |s, window, cx| {
+        s.select_key(key, window, cx);
+        s.open_script_window(cx);
+    });
+    settle(cx);
+    assert_eq!(window_count(cx), 2);
+    rig.studio.update(cx, |s, cx| {
+        s.script_from_window(ScriptKind::Press, "STRING hi", cx)
+    });
+    settle(cx);
+    rig.studio.read_with(cx, |s, cx| {
+        assert_eq!(s.ws.script(key, ScriptKind::Press).unwrap(), "STRING hi");
+        assert_eq!(s.ws.undo_label(), Some("key 1 script"));
+        assert_eq!(s.editor.read(cx).value().as_ref(), "STRING hi");
+    });
+}
+
+#[gpui_kit::test]
+fn editor_window_closes_when_the_card_is_gone(cx: &mut TestAppContext) {
+    let (rig, cx) = open(cx);
+    read(&rig, cx);
+    rig.studio.update(cx, |s, cx| s.open_script_window(cx));
+    settle(cx);
+    assert_eq!(window_count(cx), 2);
+    rig.studio.update(cx, |s, cx| {
+        s.ws = dp_workspace::Workspace::new();
+        cx.notify();
+    });
+    settle(cx);
+    assert_eq!(window_count(cx), 1);
+}

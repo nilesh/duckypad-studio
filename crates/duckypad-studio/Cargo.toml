@@ -19,6 +19,8 @@ default = []
 fake-device = ["dp-device/fake", "dep:dp-proto", "dp-proto/fake"]
 
 [dependencies]
+anyhow.workspace = true
+lsp-types.workspace = true
 chrono.workspace = true
 dp-device = { workspace = true, default-features = false, features = ["hid"] }
 dp-macos.workspace = true

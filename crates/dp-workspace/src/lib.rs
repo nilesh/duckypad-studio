@@ -11,6 +11,7 @@ mod diagnostics;
 mod help;
 mod history;
 mod keymaps;
+mod script_help;
 mod view;
 
 use std::collections::BTreeMap;
@@ -26,6 +27,7 @@ pub use help::{HelpTopic, TOPICS, search as search_help};
 pub use history::MAX_UNDO_STEPS;
 use history::{Group, History, State};
 pub use keymaps::{KEYMAPS, layout_name};
+pub use script_help::{HELP_ENTRIES, HELP_TOPICS, HelpEntry, help_entries, suggestions};
 pub use view::{KeyView, OLED_NAME_CHARS, shown_name};
 
 /// Profiles the 2020 firmware loads (numbers 1 to 31).

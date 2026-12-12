@@ -20,7 +20,15 @@ use crate::studio::Studio;
 
 actions!(
     duckypad_studio,
-    [Quit, CloseWindow, Undo, Redo, RevertAll, ShowBackups]
+    [
+        Quit,
+        CloseWindow,
+        Undo,
+        Redo,
+        RevertAll,
+        ShowBackups,
+        OpenScriptEditor
+    ]
 );
 
 /// The main window's view, for app-level actions (Quit).
@@ -80,12 +88,17 @@ fn main() {
                 // undoes its typing first (DPS-092).
                 KeyBinding::new("cmd-z", Undo, None),
                 KeyBinding::new("cmd-shift-z", Redo, None),
+                KeyBinding::new("cmd-shift-e", OpenScriptEditor, None),
             ]);
+            crate::panels::script_window::bind_keys(cx);
             cx.on_action(|_: &Quit, cx| quit(cx));
             cx.on_action(|_: &CloseWindow, cx| quit(cx));
             cx.on_action(|_: &Undo, cx| with_studio(cx, |s, w, cx| s.undo(w, cx)));
             cx.on_action(|_: &Redo, cx| with_studio(cx, |s, w, cx| s.redo(w, cx)));
             cx.on_action(|_: &RevertAll, cx| with_studio(cx, |s, w, cx| s.revert(w, cx)));
+            cx.on_action(|_: &OpenScriptEditor, cx| {
+                with_studio(cx, |s, _, cx| s.open_script_window(cx))
+            });
             cx.on_action(|_: &ShowBackups, cx| {
                 with_studio(cx, |s, _, cx| s.open_backups_window(cx))
             });
@@ -111,6 +124,8 @@ fn main() {
                         MenuItem::action("Select All", gpui_kit::component::input::SelectAll),
                         MenuItem::separator(),
                         MenuItem::action("Revert All Changes…", RevertAll),
+                        MenuItem::separator(),
+                        MenuItem::action("Open Script Editor", OpenScriptEditor),
                     ],
                     disabled: false,
                 },
