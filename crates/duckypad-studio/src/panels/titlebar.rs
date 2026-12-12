@@ -240,7 +240,7 @@ pub fn banners(s: &Studio, cx: &mut Context<Studio>) -> Vec<AnyElement> {
                         )
                         .child(div().text_color(c(MUTED)).child(
                             if dp_macos::input_monitoring() == dp_macos::Access::Granted {
-                                "Input Monitoring is on, but macOS still refuses this copy of the app. This happens when the app was rebuilt with a different signature. In Privacy & Security > Input Monitoring, remove duckyPad Studio with −, add it again, then choose Retry."
+                                "Input Monitoring is on, but macOS still refuses this copy of the app. Another app may be holding the duckyPad: quit the official configurator or autoswitcher if one is open, and this app connects by itself. Otherwise the app was rebuilt with a different signature: in Privacy & Security > Input Monitoring, remove duckyPad Studio with −, add it again, then choose Retry."
                             } else {
                                 "The duckyPad includes a keyboard, so macOS files this under Input Monitoring. duckyPad Studio only exchanges commands with the duckyPad; it does not read your keyboard. Turn on duckyPad Studio in Privacy & Security > Input Monitoring, then choose Retry."
                             },
