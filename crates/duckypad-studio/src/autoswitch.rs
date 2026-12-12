@@ -265,6 +265,24 @@ impl AutoSwitch {
 
     // ---- State for the screen and the menu bar ----
 
+    /// The connected duckyPad's serial and the name of the profile it is on
+    /// (from its last info and the last read's names, else the last switch).
+    pub fn device_summary(&self) -> (Option<String>, Option<String>) {
+        match self.handle.state() {
+            ConnectionState::Ready { info, .. } | ConnectionState::FileAccess { info } => {
+                let current = u32::from(info.current_profile);
+                let name = self
+                    .profiles
+                    .iter()
+                    .find(|(n, _)| *n == current)
+                    .map(|(_, name)| name.clone())
+                    .or_else(|| self.device_profile.clone());
+                (Some(info.serial()), name)
+            }
+            _ => (None, None),
+        }
+    }
+
     pub fn mode(&self) -> Mode {
         if !self.rules.enabled {
             Mode::Off
