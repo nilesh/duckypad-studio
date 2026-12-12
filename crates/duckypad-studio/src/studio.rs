@@ -129,6 +129,8 @@ pub struct Studio {
     save_step: Arc<Mutex<Option<usize>>>,
     /// When the card as read was taken (local time, for the device panel).
     pub snapshot_at: Option<String>,
+    /// The read last passed to the auto-switcher (by its time).
+    autoswitch_key: Option<String>,
     /// Set while inputs are filled from the workspace, so their change events
     /// are not taken as edits.
     syncing: bool,
@@ -238,12 +240,18 @@ fn source_of(r: &ReadCard) -> Source {
 }
 
 impl Studio {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// The main window over the app's shared device handle (also used by
+    /// the auto-switcher, which outlives the window).
+    pub fn new(handle: DeviceHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let store = BackupStore::default_root()
             .map(BackupStore::new)
             .unwrap_or_else(|| BackupStore::new(std::env::temp_dir().join("duckyPad Studio")));
-        let handle = DeviceHandle::spawn(connector(), Timing::default());
         Self::with_device(handle, store, window, cx)
+    }
+
+    /// Spawns the device thread for the app.
+    pub fn spawn_device() -> DeviceHandle {
+        DeviceHandle::spawn(connector(), Timing::default())
     }
 
     /// Builds the window state over a given device and backup store (tests
@@ -334,6 +342,7 @@ impl Studio {
             sheet: None,
             save_step: Arc::new(Mutex::new(None)),
             snapshot_at: None,
+            autoswitch_key: None,
             syncing: false,
             compile_task: Task::ready(()),
             _poll: poll,
@@ -401,9 +410,38 @@ impl Studio {
                 None => self.color_target = None,
             }
         }
+        self.feed_autoswitch(cx);
         if changed {
             cx.notify();
         }
+    }
+
+    /// Tells the auto-switcher whether a read or save is running and which
+    /// profiles the last read found (DPS-112).
+    fn feed_autoswitch(&mut self, cx: &mut Context<Self>) {
+        let Some(auto) = cx.try_global::<crate::autoswitch::AutoSwitchGlobal>().map(|g| g.0.clone()) else {
+            return;
+        };
+        let busy = self.busy.is_some();
+        let key = self.snapshot_at.clone();
+        let profiles = if key != self.autoswitch_key {
+            self.autoswitch_key = key;
+            Some(
+                self.ws
+                    .base()
+                    .and_then(|c| c.profiles().ok())
+                    .map(|ps| ps.into_iter().map(|p| (p.number, p.name)).collect::<Vec<_>>())
+                    .unwrap_or_default(),
+            )
+        } else {
+            None
+        };
+        auto.update(cx, |a, cx| {
+            a.set_app_busy(busy);
+            if let Some(p) = profiles {
+                a.set_profiles(p, cx);
+            }
+        });
     }
 
     /// Reads a newly connected duckyPad when no card is loaded: at start,

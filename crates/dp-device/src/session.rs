@@ -189,6 +189,23 @@ impl Session {
             .map(drop)
     }
 
+    /// One get-info attempt with no BUSY loop, for the auto-switcher's
+    /// already-on-it check (DPS-112). `None` when the device replied BUSY.
+    pub fn refresh_info_once(&mut self) -> Result<Option<&DeviceInfo>, DeviceError> {
+        let reply = transact(self.transport.as_mut(), &Request::GetInfo, self.timing.reply_timeout)?;
+        match reply.status() {
+            Status::Ok => {
+                self.info = reply.device_info()?;
+                Ok(Some(&self.info))
+            }
+            Status::Busy => Ok(None),
+            status => Err(DeviceError::Status {
+                command: Request::GetInfo.command_id(),
+                status,
+            }),
+        }
+    }
+
     /// One goto-by-name attempt with no BUSY loop, for the auto-switcher
     /// (DPS-112): it schedules its own retries so a newer switch can replace
     /// a waiting one. Firmware 3.0.4 `hid_task.c` replies `INVALID_ARG` when
@@ -497,6 +514,9 @@ mod tests {
             GotoOutcome::NotFound
         );
         assert_eq!(d.state().current_profile, 2);
+        d.state().busy_for = 1;
+        assert!(s.refresh_info_once().unwrap().is_none());
+        assert_eq!(s.refresh_info_once().unwrap().map(|i| i.current_profile), Some(2));
     }
 
     #[test]

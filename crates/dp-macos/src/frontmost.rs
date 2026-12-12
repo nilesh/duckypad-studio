@@ -15,6 +15,7 @@ pub struct FrontApp {
 }
 
 impl FrontApp {
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     fn new(bundle_id: Option<String>, name: Option<String>) -> Self {
         let name = name
             .filter(|n| !n.is_empty())
