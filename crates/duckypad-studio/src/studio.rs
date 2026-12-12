@@ -132,7 +132,17 @@ impl Studio {
             .map(BackupStore::new)
             .unwrap_or_else(|| BackupStore::new(std::env::temp_dir().join("duckyPad Studio")));
         let handle = DeviceHandle::spawn(connector(), Timing::default());
+        Self::with_device(handle, store, window, cx)
+    }
 
+    /// Builds the window state over a given device and backup store (tests
+    /// pass a fake device and a temporary store).
+    pub fn with_device(
+        handle: DeviceHandle,
+        store: BackupStore,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let name_input = cx.new(|cx| InputState::new(window, cx).placeholder("Key name"));
         let key_color_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Profile colour"));

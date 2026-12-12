@@ -29,5 +29,11 @@ gpui-kit.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
+[dev-dependencies]
+dp-device = { workspace = true, default-features = false, features = ["fake"] }
+dp-proto = { workspace = true, features = ["fake"] }
+gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
 [lints]
 workspace = true

@@ -8,6 +8,8 @@ extern crate gpui_kit as gpui;
 mod panels;
 mod status;
 mod studio;
+#[cfg(test)]
+mod ui_tests;
 
 use gpui_kit::*;
 
