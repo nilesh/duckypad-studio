@@ -6,6 +6,7 @@
 //! it (DPS-090).
 
 pub mod color_panel;
+pub mod frontmost;
 
 /// Whether the app may receive input from HID devices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

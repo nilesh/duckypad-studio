@@ -19,6 +19,7 @@ dp-script = { path = "crates/dp-script" }
 dp-sync = { path = "crates/dp-sync" }
 dp-workspace = { path = "crates/dp-workspace" }
 dp-macos = { path = "crates/dp-macos" }
+dp-autoswitch = { path = "crates/dp-autoswitch" }
 
 # External crates: exact versions only (see CLAUDE.md)
 thiserror = "=2.0.21"
@@ -44,6 +45,8 @@ anyhow = "=1.0.105"
 # macOS only (dp-macos, DEC-011)
 objc2 = "=0.6.5"
 objc2-app-kit = { version = "=0.3.2", default-features = false }
+objc2-foundation = { version = "=0.3.2", default-features = false }
+block2 = "=0.6.2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
