@@ -23,7 +23,8 @@ GROUPS = [
     ("Device layer", ["E1", "E2"]),
     ("Card and compiler", ["E3", "E4", "E5"]),
     ("Tools and app", ["E6", "E7", "E8"]),
-    ("Later goals", ["E9", "E10", "E11", "E12"]),
+    ("Auto-switcher", ["E9", "E10"]),
+    ("Later goals", ["E11", "E12"]),
 ]
 
 J = {}
@@ -138,7 +139,47 @@ J["E8"] = dict(
     touch=["Permission onboarding", "NSColorPanel", "Gatekeeper"],
     flow="""flowchart LR
   app[duckyPad Studio.app] --> macos[dp-macos] --> appkit[AppKit / IOKit]""")
-for e in ["E9", "E10", "E11", "E12"]:
+J["E9"] = dict(
+    who="Nilesh, moving between a terminal, a browser and other apps all day, with the duckyPad next to the keyboard.",
+    why="The duckyPad should show the keys for the app in front without pressing + or −. The official autoswitcher is a separate app that has to be started with sudo from a terminal on macOS.",
+    steps=["Open the Auto-switch tab. The app finds the official autoswitcher's rules and offers to import them.",
+           "Check the import preview (\"Ghostty → Numpad\", \"Cra → Browser\") and import. Rules whose profile is not on the duckyPad are tagged.",
+           "Add a rule: pick Safari from the running apps and Browser from the duckyPad's profiles.",
+           "Switch to Ghostty. The duckyPad changes to Numpad within half a second, waking up if it was asleep.",
+           "Press + on the duckyPad, then switch away and back. The switcher sees the device's real profile and switches again.",
+           "Start a save in the configurator. Switching pauses during the save and picks up the app in front when the device is ready again.",
+           "Leave \"When no rule matches\" on Stay on the current profile."],
+    touch=["Auto-switch tab with an On, Off or Paused tag in the title bar", "Rule list and rule editor", "Import preview",
+           "The duckyPad's OLED and key lights", "Device panel line: Auto-switch on, last switch",
+           "Pain point: profile names are matched exactly (case-sensitive) by the firmware",
+           "Pain point: window-title rules come later (DPS-115); imported title conditions are kept but not used yet"],
+    flow="""flowchart LR
+  ws[NSWorkspace: app activated] --> obs[dp-macos observer]
+  obs --> pol[dp-autoswitch policy]
+  rules[(autoswitch.json)] --> pol
+  snap[Card snapshot: profile names] --> pol
+  pol -->|goto profile by name 0x17| dev[dp-device]
+  dev -->|get info 0x00: current profile| pol
+  dev --> pad[(duckyPad)]
+  imp[official config.txt] -->|import| rules""")
+J["E10"] = dict(
+    who="Nilesh, with the main window closed most of the day.",
+    why="Switching has to keep going without the window, start with the Mac, and stay out of the Dock if he wants.",
+    steps=["With auto-switch on, close the main window. The app keeps running in the menu bar, showing the duckyPad's profile (\"Numpad\").",
+           "Click the menu bar item: status line, Pause switching, Open duckyPad Studio, settings and Quit.",
+           "Pause switching for a demo. The item shows Paused until Resume switching.",
+           "Turn on Start at login. After a restart the switcher runs in the menu bar with no window.",
+           "Turn on Hide Dock icon. The app leaves the Dock and the app switcher.",
+           "Quit from the menu, or with Cmd+Q."],
+    touch=["Menu bar item and its menu", "Dock icon", "System Settings › General › Login Items",
+           "Pain point: on a crowded menu bar macOS can hide the item; opening the app again from Finder shows the window"],
+    flow="""flowchart LR
+  item[NSStatusItem menu] --> app[duckypad-studio]
+  app --> sw[Auto-switcher E9]
+  sw -->|profile name or Paused| item
+  app --> login[SMAppService.mainApp]
+  app --> dock[NSApplication activation policy]""")
+for e in ["E11", "E12"]:
     J[e] = dict(who="Nilesh.", why="Later goal; journey detailed when the epic starts.", steps=["To be detailed when the epic starts."],
                 touch=["To be detailed."], flow="flowchart LR\n  later[To be detailed]")
 

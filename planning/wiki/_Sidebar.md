@@ -31,9 +31,12 @@
 - [E7 Edit keys and profiles](E7-Edit-keys-and-profiles)
 - [E8 A proper Mac app](E8-A-proper-Mac-app)
 
-**Later goals**
+**Auto-switcher**
 
 - [E9 Follow the app in front](E9-Follow-the-app-in-front)
 - [E10 Live in the menu bar](E10-Live-in-the-menu-bar)
+
+**Later goals**
+
 - [E11 Update firmware](E11-Update-firmware)
 - [E12 Health and help](E12-Health-and-help)
