@@ -1,0 +1,33 @@
+[package]
+name = "dp-cli"
+description = "Command line for duckyPad (2020): info, profiles, dump, diff, push, backups"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dp-cli"
+path = "src/main.rs"
+
+[features]
+default = ["hid"]
+hid = ["dp-device/hid", "dp-proto/hid"]
+
+[dependencies]
+dp-proto.workspace = true
+dp-device = { workspace = true, default-features = false }
+dp-model.workspace = true
+dp-sync.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+dp-device = { workspace = true, default-features = false, features = ["fake"] }
+dp-proto = { workspace = true, features = ["fake"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true
