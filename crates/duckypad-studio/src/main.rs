@@ -179,7 +179,10 @@ fn main() {
             }),
             app_owns_titlebar_drag: true,
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(1040.), px(760.))),
+            // Fixed size (Nilesh, 12 Dec 2026): the window stays at the size
+            // it is designed for. Without the resizable style macOS also
+            // disables full screen and zoom on the green button.
+            is_resizable: false,
             // A login launch keeps the window hidden until Open duckyPad Studio.
             show: !at_login,
             ..gpui_kit::component::TitleBar::window_options()
