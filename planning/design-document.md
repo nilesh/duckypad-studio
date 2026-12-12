@@ -234,8 +234,8 @@ Its menu holds:
 - A status line: device, connection, active profile, and whether switching is on, paused or off.
 - **Auto-switch profiles** (on or off) and **Pause switching**, which becomes Resume switching while paused.
 - **Hide Dock icon.** A user setting, off by default. On: the activation policy is accessory at all times, so the app has no Dock icon, no app menus at the top of the screen and no Cmd-Tab entry, even with the window open. Off: the Dock icon shows while the window is open, and the app drops to accessory when the last window closes.
-- **Start auto-switch at login.** Registers the app with `SMAppService.mainApp` (macOS 13 or later). A launch at login starts hidden in the menu bar, with no window. The checkmark reads the real registration status, because the user can also remove the app in System Settings under Login Items.
-- **Open duckyPad Studio** and **Quit** (Cmd-Q).
+- **Start at login.** Registers a launch agent shipped in the bundle (`Contents/Library/LaunchAgents`) with `SMAppService.agent(plistName:)` (macOS 13 or later). The agent starts the app's own executable with `--launched-at-login`, and that launch opens no window: menu bar only (DEC-015). The checkmark reads the real registration status, because the user can also turn it off in System Settings under Login Items.
+- **Open duckyPad Studio** and **Quit**. Quit from this menu quits at once. Cmd-Q in the app, with auto-switch on, asks first: Keep Running (close the windows, keep switching) or Quit (DEC-016). The window's close button keeps the app running when auto-switch is on and quits when it is off.
 
 With the Dock icon hidden, the menu bar item is the only way back to the window, so the app never removes it while that setting is on.
 
@@ -453,7 +453,7 @@ All proposed, none accepted. Accepted ones go to `DECISIONS.md` with date and re
 | D13 | No App Sandbox in v1; hardened runtime and notarisation when a Developer ID exists | Not eligible for the Mac App Store |
 | D14 | Firmware outside the tested range opens read-only | A new firmware release needs an app update before editing works |
 | D15 | "Hide Dock icon" is a user setting in the menu bar menu, off by default; on keeps the app in accessory mode at all times | While on, the app has no menus at the top of the screen and no Cmd-Tab entry, even with its window open |
-| D16 | "Start auto-switch at login" registers the app with SMAppService.mainApp; a login launch starts hidden in the menu bar | Needs macOS 13 or later; older systems would need a login helper, which is not planned |
+| D16 | "Start at login" registers a bundled launch agent with SMAppService.agent; it starts the app with `--launched-at-login`, which opens no window (DEC-015) | Needs macOS 13 or later; listed under Allow in the Background in System Settings |
 | D17 | The main window shows only the device drawing and the selected key; profile list, profile settings and device details open from buttons | Profile management is one click further away than in the official app |
 | D18 | Any colour is picked with the system colour panel (NSColorPanel) next to a short preset row | A little AppKit glue in dp-macos, since GPUI has no colour picker |
 | D19 | Help ships in the app as Markdown, written for the duckyPad (2020), and links to the official reference | The duckyScript pages must be kept in step with upstream by hand |

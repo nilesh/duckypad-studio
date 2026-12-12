@@ -104,3 +104,17 @@ Accepted divergences, never seen in real scripts: integer `/` folding with opera
 - Context: firmware 3.0.4 (`profiles.c`, `parse_profile_config_line`) reads config.txt in order. `BG_COLOR` sets every key's colour and its pressed colour to the opposite; `SWCOLOR_<N>` sets key N's colour and resets its pressed colour to the opposite; `KEYDOWN_COLOR` sets the pressed colour of every key. The firmware comment says the order should be BG, SW, KD, but the official configurator writes `KEYDOWN_COLOR` before the `SWCOLOR_` lines, so a custom pressed colour only reaches keys that use the profile colour.
 - Decision: keep the official order, so files match what the official app writes. The UI says what happens: a chosen pressed colour lights keys that use the profile colour; keys with their own colour light their opposite.
 - Consequences: the Pressed preview for a key with its own colour shows its opposite even when a pressed colour is set.
+
+## DEC-015: Start at login through a bundled launch agent with an argument
+
+- Date: 2026-12-12. Status: accepted (Nilesh's approach).
+- Context: the design named `SMAppService.mainApp`, which registers the app as a login item but cannot pass a launch argument, so a login launch could not be told from a normal one. A login launch should open no window.
+- Decision: ship a launchd property list in `Contents/Library/LaunchAgents` (`BundleProgram` = `Contents/MacOS/duckypad-studio`, `ProgramArguments` adding `--launched-at-login`, `RunAtLoad`, no `KeepAlive`) and register it with `SMAppService.agent(plistName:)`. Started with the flag, the app shows only its menu bar item (DPS-122).
+- Consequences: System Settings lists it under Allow in the Background rather than Open at Login. Quitting the login copy is final until the next login. `bundle-app.sh` copies the plist; debug bundles use their own label so they never clash with a release install.
+
+## DEC-016: Closing and quitting while auto-switch is on
+
+- Date: 2026-12-12. Status: accepted (Nilesh).
+- Context: on 11 Dec Nilesh asked that the red button and Cmd+Q exit cleanly. With the auto-switcher, the app should keep switching after its window closes.
+- Decision: with auto-switch on, the red button closes the window and the app keeps running in the menu bar; Cmd+Q asks Keep Running or Quit (Escape cancels). With auto-switch off, both quit as before. Quit in the menu bar item's menu always quits without asking (DPS-120).
+- Consequences: the app needs a quit prompt window (artboard QuitPrompt) and must not quit when its last window closes while auto-switch is on.
