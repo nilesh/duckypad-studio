@@ -190,9 +190,12 @@ fn oled(s: &Studio) -> impl IntoElement {
                 .child(n.clone())
         }))
     });
+    // In the mockup the 2:1 box grows to fit its six lines (CSS aspect-ratio
+    // with automatic minimum height), so this is a minimum, not a fixed height.
     v_flex()
         .w_full()
-        .h(px(SIDE_W / 2.))
+        .min_h(px(SIDE_W / 2.))
+        .flex_none()
         .bg(c(0x000000))
         .border(px(3.))
         .border_color(c(0x1E1E22))
@@ -203,7 +206,7 @@ fn oled(s: &Studio) -> impl IntoElement {
         .font_family(MONO)
         .font_weight(FontWeight::MEDIUM)
         .text_size(px(9.5))
-        .line_height(px(10.5))
+        .line_height(px(10.45))
         .text_color(c(OLED_TEXT))
         .child(
             div()
