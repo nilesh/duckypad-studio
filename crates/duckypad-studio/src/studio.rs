@@ -66,7 +66,6 @@ pub const SAVE_STEPS: [&str; 5] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
     Editor,
-    Backups,
     Device,
     Help,
 }
@@ -79,6 +78,9 @@ pub struct Studio {
     /// What a running read or save is doing; `None` when idle.
     pub busy: Option<String>,
     progress: Arc<Mutex<Option<String>>>,
+    /// How far a read has got, 0 to 1, when known.
+    pub busy_fraction: Option<f32>,
+    fraction: Arc<Mutex<Option<f32>>>,
     pub screen: Screen,
     pub tab: ScriptKind,
     /// An interrupted save found for the connected device.
@@ -88,8 +90,16 @@ pub struct Studio {
     poll_count: u32,
     /// Set once quitting is confirmed, so the close handler lets it through.
     quitting: bool,
-    /// Backups of the device shown on the Backups screen.
+    /// Backups of the device shown in the Backups window.
     pub backups: Vec<Backup>,
+    /// Selected row of the Backups window and what it found for it.
+    pub backup_pick: usize,
+    pub backup_detail: Option<BackupDetail>,
+    /// This window, for work started from the Save or Backups window.
+    pub main_window: AnyWindowHandle,
+    /// The Save window (a sheet on the main window) and the Backups window.
+    save_window: Option<WindowHandle<gpui_kit::component::Root>>,
+    backups_window: Option<WindowHandle<gpui_kit::component::Root>>,
     pub name_input: Entity<InputState>,
     pub key_color_input: Entity<InputState>,
     pub bg_input: Entity<InputState>,
@@ -279,6 +289,8 @@ impl Studio {
             conn,
             busy: None,
             progress: Arc::new(Mutex::new(None)),
+            busy_fraction: None,
+            fraction: Arc::new(Mutex::new(None)),
             screen: Screen::Editor,
             tab: ScriptKind::Press,
             unfinished: None,
@@ -286,6 +298,11 @@ impl Studio {
             poll_count: 0,
             quitting: false,
             backups: Vec::new(),
+            backup_pick: 0,
+            backup_detail: None,
+            main_window: window.window_handle(),
+            save_window: None,
+            backups_window: None,
             name_input,
             key_color_input,
             bg_input,
@@ -344,6 +361,12 @@ impl Studio {
             && let Some(p) = lock(&self.progress).take()
         {
             self.busy = Some(p);
+            changed = true;
+        }
+        if self.busy.is_some()
+            && let Some(f) = lock(&self.fraction).take()
+        {
+            self.busy_fraction = Some(f);
             changed = true;
         }
         if let Some(sheet) = &mut self.sheet
@@ -726,9 +749,6 @@ impl Studio {
 
     pub fn show(&mut self, screen: Screen, cx: &mut Context<Self>) {
         self.screen = screen;
-        if screen == Screen::Backups {
-            self.refresh_backups();
-        }
         cx.notify();
     }
 
@@ -745,6 +765,92 @@ impl Studio {
             .device_serial()
             .and_then(|s| self.store.list(&s).ok())
             .unwrap_or_default();
+        self.backup_pick = self.backup_pick.min(self.backups.len().saturating_sub(1));
+        self.backup_detail = None;
+    }
+
+    /// Compares the selected backup with the card as read, once per
+    /// selection (it reads the backup from disk).
+    pub fn ensure_backup_detail(&mut self) {
+        let Some(b) = self.backups.get(self.backup_pick) else {
+            self.backup_detail = None;
+            return;
+        };
+        let key = (b.dir.clone(), self.snapshot_at.clone());
+        if self.backup_detail.as_ref().is_some_and(|d| d.key == key) {
+            return;
+        }
+        let (changes, profiles) = match b.card() {
+            Ok(card) => {
+                let profiles = card
+                    .profiles()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|p| p.name)
+                    .collect();
+                let changes = self
+                    .ws
+                    .base()
+                    .map(|base| dp_workspace::compare(&card, base));
+                (Ok(changes), profiles)
+            }
+            Err(e) => (Err(e.to_string()), Vec::new()),
+        };
+        self.backup_detail = Some(BackupDetail {
+            key,
+            changes,
+            profiles,
+        });
+    }
+
+    pub fn pick_backup(&mut self, i: usize, cx: &mut Context<Self>) {
+        self.backup_pick = i;
+        cx.notify();
+    }
+
+    /// Opens the Backups window, or brings it forward.
+    pub fn open_backups_window(&mut self, cx: &mut Context<Self>) {
+        self.close_popover(cx);
+        self.refresh_backups();
+        if let Some(h) = self.backups_window
+            && h.update(cx, |_, w, _| w.activate_window()).is_ok()
+        {
+            return;
+        }
+        let studio = cx.entity();
+        let bounds = self.child_bounds(size(px(920.), px(640.)), cx);
+        let title = match self.device_serial() {
+            Some(serial) => format!("Backups · duckyPad {serial}"),
+            None => "Backups".to_string(),
+        };
+        let options = WindowOptions {
+            titlebar: Some(TitlebarOptions {
+                title: Some(title.into()),
+                ..Default::default()
+            }),
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_min_size: Some(size(px(760.), px(480.))),
+            ..Default::default()
+        };
+        let opened = cx.open_window(options, move |window, cx| {
+            let view = cx.new(|cx| crate::windows::BackupsWindow::new(studio.clone(), cx));
+            cx.new(|cx| gpui_kit::component::Root::new(view, window, cx))
+        });
+        cx.spawn(async move |this, cx| match opened.await {
+            Ok(h) => {
+                let _ = this.update(cx, |s, _| s.backups_window = Some(h));
+            }
+            Err(e) => tracing::warn!(%e, "could not open the Backups window"),
+        })
+        .detach();
+    }
+
+    /// Bounds of a window of `size`, centred over the main window.
+    fn child_bounds(&self, size: Size<Pixels>, cx: &mut App) -> Bounds<Pixels> {
+        self.main_window
+            .update(cx, |_, w, _| w.bounds())
+            .map(|b| Bounds::centered_at(b.center(), size))
+            .unwrap_or_else(|_| Bounds::centered(None, size, cx))
     }
 
     // ---- reading ----
@@ -777,14 +883,20 @@ impl Studio {
 
     fn start_read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = Some("Reading the duckyPad. Its keys pause until it restarts.".into());
+        self.busy_fraction = None;
+        *lock(&self.fraction) = None;
         cx.notify();
         let handle = self.handle.clone();
         let store = self.store.clone();
         let progress = self.progress.clone();
+        let fraction = self.fraction.clone();
         cx.spawn_in(window, async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
                     let r = dp_sync::read_card(&handle, &store, "read", move |p| {
+                        if let DumpProgress::Fetching { index, total, .. } = &p {
+                            *lock(&fraction) = Some((*index + 1) as f32 / (*total).max(1) as f32);
+                        }
                         *lock(&progress) = Some(describe_dump(&p));
                     })?;
                     let unfinished = store.unfinished_save(&r.serial).ok().flatten();
@@ -801,6 +913,7 @@ impl Studio {
                         s.snapshot_at =
                             Some(chrono::Local::now().format("%-d %b %Y, %H:%M").to_string());
                         s.screen = Screen::Editor;
+                        s.refresh_backups();
                         s.sync_inputs(window, cx);
                     }
                     Err(e) => {
@@ -966,19 +1079,87 @@ impl Studio {
                     prepared: p,
                     step: None,
                 });
+                self.open_save_window(cx);
                 cx.notify();
             }
         }
     }
 
+    /// Opens the Save window as a sheet on the main window: macOS keeps the
+    /// main window visible and blocks it until the sheet closes.
+    fn open_save_window(&mut self, cx: &mut Context<Self>) {
+        if self.save_window.is_some() {
+            return;
+        }
+        let studio = cx.entity();
+        let bounds = self.child_bounds(size(px(720.), px(660.)), cx);
+        let options = WindowOptions {
+            titlebar: Some(TitlebarOptions {
+                title: Some("Save to duckyPad".into()),
+                ..Default::default()
+            }),
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            kind: WindowKind::Dialog,
+            is_resizable: false,
+            is_minimizable: false,
+            ..Default::default()
+        };
+        let opened = cx.open_window(options, move |window, cx| {
+            let weak = studio.downgrade();
+            // The close button cancels, except while writing.
+            window.on_window_should_close(cx, move |_, cx| {
+                weak.update(cx, |s, cx| s.save_window_should_close(cx))
+                    .unwrap_or(true)
+            });
+            let view = cx.new(|cx| crate::windows::SaveWindow::new(studio.clone(), cx));
+            cx.new(|cx| gpui_kit::component::Root::new(view, window, cx))
+        });
+        cx.spawn(async move |this, cx| {
+            let opened = opened.await;
+            let _ = this.update(cx, |s, cx| match opened {
+                Ok(h) if s.sheet.is_some() => s.save_window = Some(h),
+                // Cancelled or finished before the window was up.
+                Ok(h) => {
+                    cx.defer(move |cx| {
+                        let _ = h.update(cx, |_, w, _| w.remove_window());
+                    });
+                }
+                Err(e) => {
+                    tracing::warn!(%e, "could not open the Save window");
+                    s.sheet = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn save_window_should_close(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.busy.is_some() {
+            return false;
+        }
+        self.sheet = None;
+        self.save_window = None;
+        cx.notify();
+        true
+    }
+
+    /// Ends the review: Cancel, or a finished save.
+    pub fn close_sheet(&mut self, cx: &mut Context<Self>) {
+        self.sheet = None;
+        if let Some(h) = self.save_window.take() {
+            // Deferred: this often runs inside the Save window's own event.
+            cx.defer(move |cx| {
+                let _ = h.update(cx, |_, w, _| w.remove_window());
+            });
+        }
+        cx.notify();
+    }
+
     /// Runs the reviewed save. It only writes if the plan made after
-    /// re-reading the device equals `prepared.plan`.
-    pub fn run_save(
-        &mut self,
-        prepared: PreparedSave,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// re-reading the device equals `prepared.plan`. Results are shown in
+    /// the main window, since the Save window closes when it ends.
+    pub fn run_save(&mut self, prepared: PreparedSave, cx: &mut Context<Self>) {
         self.busy = Some("Saving. The duckyPad's keys pause until it restarts.".into());
         *lock(&self.save_step) = Some(0);
         if let Some(sheet) = &mut self.sheet {
@@ -991,7 +1172,8 @@ impl Studio {
         let step = self.save_step.clone();
         // Taken now: after a failure the device may be gone.
         let serial = self.device_serial();
-        cx.spawn_in(window, async move |this, cx| {
+        let main = self.main_window;
+        cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
                     let reviewed = prepared.plan;
@@ -1024,12 +1206,15 @@ impl Studio {
                     }
                 })
                 .await;
-            this.update_in(cx, |s, window, cx| {
-                s.busy = None;
-                s.finish_save(result, window, cx);
-                cx.notify();
-            })
-            .ok();
+            cx.update(|cx| {
+                let _ = main.update(cx, |_, window, cx| {
+                    let _ = this.update(cx, |s, cx| {
+                        s.busy = None;
+                        s.finish_save(result, window, cx);
+                        cx.notify();
+                    });
+                });
+            });
         })
         .detach();
     }
@@ -1040,7 +1225,8 @@ impl Studio {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.sheet = None;
+        self.close_sheet(cx);
+        self.refresh_backups();
         *lock(&self.save_step) = None;
         if result.is_ok() {
             self.snapshot_at = Some(chrono::Local::now().format("%-d %b %Y, %H:%M").to_string());
@@ -1137,9 +1323,10 @@ impl Studio {
                 self.ws.load_as_edit(card);
                 self.screen = Screen::Editor;
                 self.sync_inputs(window, cx);
+                window.activate_window();
                 window.push_notification(
                     Notification::info(
-                        "Backup loaded as edits. Review and save to write it to the duckyPad.",
+                        "Backup loaded as edits. Review and save to write it to the duckyPad, or undo it with Cmd+Z.",
                     ),
                     cx,
                 );
@@ -1209,6 +1396,15 @@ impl Studio {
 }
 
 type SyncErrorOrResume = (SyncError, Option<(Backup, Journal)>);
+
+/// What the Backups window shows for the selected backup.
+pub struct BackupDetail {
+    key: (PathBuf, Option<String>),
+    /// Differences from the card as read (`None` before a read), or why the
+    /// backup could not be opened.
+    pub changes: Result<Option<Vec<dp_workspace::FileChange>>, String>,
+    pub profiles: Vec<String>,
+}
 
 /// The real USB connector, or the fake device with the upstream sample
 /// profiles when `DPS_FAKE_DEVICE=1` in a build with the `fake-device`

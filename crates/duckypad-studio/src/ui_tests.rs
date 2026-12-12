@@ -144,7 +144,7 @@ fn save_writes_only_the_edited_files(cx: &mut TestAppContext) {
     read(&rig, cx);
     let before = rig.device.state().files.clone();
     let key = KeyId::new(3).unwrap();
-    rig.studio.update_in(cx, |s, window, cx| {
+    rig.studio.update(cx, |s, cx| {
         s.ws.set_key_name(key, "Saved").unwrap();
         let prepared = s.ws.prepare_save().unwrap();
         let paths: Vec<String> = prepared
@@ -158,7 +158,7 @@ fn save_writes_only_the_edited_files(cx: &mut TestAppContext) {
             vec!["/profile_Welcome/config.txt".to_string()],
             "{paths:?}"
         );
-        s.run_save(prepared, window, cx);
+        s.run_save(prepared, cx);
     });
     for _ in 0..200 {
         settle(cx);
@@ -189,7 +189,7 @@ fn save_writes_only_the_edited_files(cx: &mut TestAppContext) {
 fn save_stops_when_the_device_changed(cx: &mut TestAppContext) {
     let (rig, cx) = open(cx);
     read(&rig, cx);
-    rig.studio.update_in(cx, |s, window, cx| {
+    rig.studio.update(cx, |s, cx| {
         s.ws.set_key_name(KeyId::new(3).unwrap(), "Mine").unwrap();
         let prepared = s.ws.prepare_save().unwrap();
         // Someone edits the card after it was read.
@@ -197,7 +197,7 @@ fn save_stops_when_the_device_changed(cx: &mut TestAppContext) {
             "/profile_Welcome/key5.txt".into(),
             b"STRING other\n".to_vec(),
         );
-        s.run_save(prepared, window, cx);
+        s.run_save(prepared, cx);
     });
     for _ in 0..200 {
         settle(cx);
@@ -255,5 +255,49 @@ fn undo_puts_back_the_name_and_the_field(cx: &mut TestAppContext) {
             before.as_deref().unwrap_or_default()
         );
         assert_eq!(s.ws.redo_label(), Some("key 2 name"));
+    });
+}
+
+fn window_count(cx: &mut VisualTestContext) -> usize {
+    cx.update(|_, cx| cx.windows().len())
+}
+
+#[gpui_kit::test]
+fn save_review_opens_its_own_window_and_cancel_closes_it(cx: &mut TestAppContext) {
+    let (rig, cx) = open(cx);
+    read(&rig, cx);
+    assert_eq!(window_count(cx), 1);
+    rig.studio.update_in(cx, |s, window, cx| {
+        s.ws.set_key_name(KeyId::new(2).unwrap(), "Win").unwrap();
+        s.save(window, cx);
+    });
+    settle(cx);
+    assert_eq!(window_count(cx), 2);
+    rig.studio.read_with(cx, |s, _| assert!(s.sheet.is_some()));
+    rig.studio.update(cx, |s, cx| s.close_sheet(cx));
+    settle(cx);
+    assert_eq!(window_count(cx), 1);
+    rig.studio.read_with(cx, |s, _| {
+        assert!(s.sheet.is_none());
+        assert!(s.ws.is_edited(), "cancel keeps the edits");
+    });
+}
+
+#[gpui_kit::test]
+fn backups_open_in_their_own_window_once(cx: &mut TestAppContext) {
+    let (rig, cx) = open(cx);
+    read(&rig, cx);
+    rig.studio.update(cx, |s, cx| s.open_backups_window(cx));
+    settle(cx);
+    rig.studio.update(cx, |s, cx| s.open_backups_window(cx));
+    settle(cx);
+    assert_eq!(window_count(cx), 2);
+    rig.studio.read_with(cx, |s, _| {
+        assert_eq!(s.backups.len(), 1, "the read took one backup");
+        let d = s
+            .backup_detail
+            .as_ref()
+            .expect("the window computed the comparison");
+        assert_eq!(d.changes.as_ref().unwrap().as_ref().unwrap().len(), 0);
     });
 }

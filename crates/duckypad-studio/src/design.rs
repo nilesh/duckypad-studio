@@ -30,7 +30,6 @@ pub const AMBER_INK: u32 = 0x8A3A00;
 pub const AMBER_TINT: u32 = 0xFFF4E5;
 pub const SELECT_RING: u32 = 0x4C8DF6;
 pub const OLED_TEXT: u32 = 0x6FD8F2;
-pub const SHEET_BACKDROP: u32 = 0xD9D9DE;
 
 /// Script syntax colours (Main.dc.html `tok`).
 pub const SYN_COMMENT: u32 = 0x6B6B72;

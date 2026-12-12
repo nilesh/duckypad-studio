@@ -88,15 +88,6 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                         )
                         .child(
                             nav(
-                                "nav-backups",
-                                "Backups",
-                                "archive",
-                                s.screen == Screen::Backups,
-                            )
-                            .on_click(cx.listener(|s, _, _, cx| s.show(Screen::Backups, cx))),
-                        )
-                        .child(
-                            nav(
                                 "nav-help",
                                 "Help",
                                 "circle-question-mark",
@@ -202,15 +193,6 @@ pub fn banners(s: &Studio, cx: &mut Context<Studio>) -> Vec<AnyElement> {
             .text_color(c(fg))
             .font_family(SANS)
     };
-    if let Some(msg) = &s.busy
-        && s.sheet.is_none()
-    {
-        out.push(
-            bar(BLUE_TINT, BLUE_INK)
-                .child(msg.clone())
-                .into_any_element(),
-        );
-    }
     if st.needs_permission || s.permission_denied {
         out.push(
             bar(AMBER_TINT, INK)

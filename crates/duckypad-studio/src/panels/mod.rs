@@ -14,6 +14,7 @@ use dp_model::KeyId;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::design::*;
@@ -55,7 +56,6 @@ impl Render for Studio {
                             .child(editor_card::render(self, cx)),
                     )
                     .into_any_element(),
-                Screen::Backups => padded(backups::render(self, cx)),
                 Screen::Device => padded(device::render(self, cx)),
                 Screen::Help => padded(help::render(self, cx)),
             }
@@ -75,13 +75,86 @@ impl Render for Studio {
                     .min_h_0()
                     .overflow_hidden()
                     .child(body)
-                    .children(sheet::render(self, cx)),
+                    .children(busy_overlay(self)),
             )
     }
 }
 
 fn padded(el: impl IntoElement) -> AnyElement {
     div().size_full().p(px(16.)).child(el).into_any_element()
+}
+
+/// What a running read is doing, with a progress bar when the total is
+/// known. Shown under the Read button, or over the card when one is loaded.
+fn busy_status(s: &Studio) -> Option<Div> {
+    let msg = s.busy.clone()?;
+    Some(
+        v_flex()
+            .w(px(420.))
+            .gap(px(10.))
+            .items_center()
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(gpui_kit::component::spinner::Spinner::new().color(c(BLUE)))
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(c(BLUE_INK))
+                            .child(msg),
+                    ),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .h(px(6.))
+                    .rounded(px(3.))
+                    .bg(c(SEGMENT_BG))
+                    .overflow_hidden()
+                    .when_some(s.busy_fraction, |el, f| {
+                        el.child(div().h_full().w(relative(f.clamp(0.02, 1.0))).bg(c(BLUE)))
+                    }),
+            )
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(c(MUTED))
+                    .child("The duckyPad's keys pause until it restarts."),
+            ),
+    )
+}
+
+/// Over a loaded card while it is read again or a save resumes; the Save
+/// window shows its own progress.
+fn busy_overlay(s: &Studio) -> Option<AnyElement> {
+    if !s.ws.is_loaded() || s.sheet.is_some() {
+        return None;
+    }
+    let status = busy_status(s)?;
+    Some(
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .bg(ca(0xF6F6F8, 0.7))
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .bg(c(0xFFFFFF))
+                    .border_1()
+                    .border_color(c(BORDER))
+                    .rounded(px(12.))
+                    .p(px(20.))
+                    .shadow(vec![shadow(ca(0x000000, 0.12), 8., 24., 0.)])
+                    .child(status),
+            )
+            .into_any_element(),
+    )
 }
 
 fn empty_state(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
@@ -125,6 +198,7 @@ fn empty_state(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                         .on_click(cx.listener(|s, _, window, cx| s.open_folder(window, cx))),
                 ),
         )
+        .children(busy_status(s).map(|el| el.mt(px(12.))))
 }
 
 pub fn confirm_clear(key: KeyId, window: &mut Window, cx: &mut Context<Studio>) {

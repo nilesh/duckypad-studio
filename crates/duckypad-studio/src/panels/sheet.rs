@@ -1,5 +1,6 @@
-//! The save sheet (Save.dc.html): review of the planned file operations,
-//! then the steps while saving (DPS-087).
+//! The Save window's content (Save.dc.html): review of the planned file
+//! operations, then the steps while saving (DPS-087). The window itself is a
+//! sheet on the main window (`windows::SaveWindow`).
 
 use dp_sync::Op;
 use gpui_kit::component::{Icon, IconName, WindowExt as _, h_flex, v_flex};
@@ -195,8 +196,7 @@ fn review(s: &Studio, sheet: &SaveSheet, cx: &mut Context<Studio>) -> Div {
                 .justify_end()
                 .gap(px(10.))
                 .child(button("sheet-cancel", false).child("Cancel").on_click(cx.listener(|s, _, _, cx| {
-                    s.sheet = None;
-                    cx.notify();
+                    s.close_sheet(cx);
                 })))
                 .child(
                     button("sheet-write", true)
@@ -211,7 +211,7 @@ fn review(s: &Studio, sheet: &SaveSheet, cx: &mut Context<Studio>) -> Div {
                             if sheet.prepared.plan.deletes_folders() {
                                 confirm_folder_delete(sheet, window, cx);
                             } else {
-                                s.run_save(sheet.prepared, window, cx);
+                                s.run_save(sheet.prepared, cx);
                             }
                         })),
                 ),
@@ -239,10 +239,9 @@ fn confirm_folder_delete(sheet: SaveSheet, window: &mut Window, cx: &mut Context
                 folders.join("\n")
             ))
             .ok_text("Delete and save")
-            .on_ok(move |_, window, cx| {
+            .on_ok(move |_, _, cx| {
                 let prepared = prepared.clone();
-                this.update(cx, |s, cx| s.run_save(prepared, window, cx))
-                    .ok();
+                this.update(cx, |s, cx| s.run_save(prepared, cx)).ok();
                 true
             })
     });
@@ -337,40 +336,11 @@ fn progress(s: &Studio, step: usize) -> Div {
         })
 }
 
-pub fn render(s: &Studio, cx: &mut Context<Studio>) -> Option<AnyElement> {
+/// What the Save window shows: the review, then the steps.
+pub fn content(s: &mut Studio, cx: &mut Context<Studio>) -> Option<AnyElement> {
     let sheet = s.sheet.clone()?;
-    let content = match sheet.step {
-        None => review(s, &sheet, cx),
-        Some(step) => progress(s, step),
-    };
-    Some(
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .bg(c(SHEET_BACKDROP))
-            .occlude()
-            .flex()
-            .justify_center()
-            .pt(px(40.))
-            .px(px(16.))
-            .child(
-                v_flex()
-                    .id("save-sheet")
-                    .w_full()
-                    .max_w(px(680.))
-                    .max_h(relative(0.92))
-                    .overflow_y_scroll()
-                    .bg(c(0xFFFFFF))
-                    .border_1()
-                    .border_color(c(BORDER))
-                    .rounded(px(14.))
-                    .p(px(28.))
-                    .text_color(c(INK))
-                    .font_family(SANS)
-                    .child(content),
-            )
-            .into_any_element(),
-    )
+    Some(match sheet.step {
+        None => review(s, &sheet, cx).into_any_element(),
+        Some(step) => progress(s, step).into_any_element(),
+    })
 }

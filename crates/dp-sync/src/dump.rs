@@ -23,7 +23,9 @@ pub enum DumpProgress {
     /// Fetching a file over HID (slow: 61 bytes per packet).
     Fetching {
         path: String,
+        /// Counts from 0.
         index: usize,
+        /// Files to fetch, known so far.
         total: usize,
     },
 }
@@ -75,16 +77,17 @@ pub fn dump_card(
     ] {
         to_fetch.push((root.to_string(), None));
     }
-    let total = to_fetch.len();
     let mut i = 0;
     while i < to_fetch.len() {
         let (path, md5) = to_fetch.get(i).cloned().unwrap_or_default();
-        i += 1;
+        // `index` counts from 0. The total can grow by one at the end: the
+        // active keymap is only known once dpp_config.txt is read.
         progress(DumpProgress::Fetching {
             path: path.clone(),
             index: i,
-            total: total.max(i),
+            total: to_fetch.len(),
         });
+        i += 1;
         let Some(bytes) = session.read_file(&sd(&path)?)? else {
             continue;
         };
@@ -123,6 +126,23 @@ mod tests {
             ("/keymaps/dpkm_French.txt", b"0x41 0x0014\n"),
             ("/gv.sps", &[1u8, 2, 3]),
         ])
+    }
+
+    #[test]
+    fn fetch_progress_never_passes_its_total() {
+        let d = device();
+        let mut c = FakeConnector::new(d.clone());
+        let mut s = Session::connect(&mut c, &Timing::fast(), None).unwrap();
+        let mut seen = Vec::new();
+        dump_card(&mut s, &BTreeMap::new(), &mut |p| {
+            if let DumpProgress::Fetching { index, total, .. } = p {
+                seen.push((index, total));
+            }
+        })
+        .unwrap();
+        assert!(seen.iter().all(|(i, t)| i < t));
+        let (last_i, last_t) = *seen.last().unwrap();
+        assert_eq!(last_i + 1, last_t);
     }
 
     #[test]

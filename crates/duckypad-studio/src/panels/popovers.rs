@@ -713,10 +713,7 @@ pub fn device_panel(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                             .text_size(px(13.))
                             .child(lucide("archive").size(px(14.)))
                             .child("Backups…")
-                            .on_click(cx.listener(|s, _, _, cx| {
-                                s.close_popover(cx);
-                                s.show(Screen::Backups, cx);
-                            })),
+                            .on_click(cx.listener(|s, _, _, cx| s.open_backups_window(cx))),
                     ),
             )
             .child(

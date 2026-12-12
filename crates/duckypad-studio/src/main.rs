@@ -12,12 +12,16 @@ mod status;
 mod studio;
 #[cfg(test)]
 mod ui_tests;
+mod windows;
 
 use gpui_kit::*;
 
 use crate::studio::Studio;
 
-actions!(duckypad_studio, [Quit, CloseWindow, Undo, Redo, RevertAll]);
+actions!(
+    duckypad_studio,
+    [Quit, CloseWindow, Undo, Redo, RevertAll, ShowBackups]
+);
 
 /// The main window's view, for app-level actions (Quit).
 struct MainView(WindowHandle<gpui_kit::component::Root>, WeakEntity<Studio>);
@@ -82,10 +86,17 @@ fn main() {
             cx.on_action(|_: &Undo, cx| with_studio(cx, |s, w, cx| s.undo(w, cx)));
             cx.on_action(|_: &Redo, cx| with_studio(cx, |s, w, cx| s.redo(w, cx)));
             cx.on_action(|_: &RevertAll, cx| with_studio(cx, |s, w, cx| s.revert(w, cx)));
+            cx.on_action(|_: &ShowBackups, cx| {
+                with_studio(cx, |s, _, cx| s.open_backups_window(cx))
+            });
             cx.set_menus([
                 Menu {
                     name: "duckyPad Studio".into(),
-                    items: vec![MenuItem::action("Quit duckyPad Studio", Quit)],
+                    items: vec![
+                        MenuItem::action("Backups…", ShowBackups),
+                        MenuItem::separator(),
+                        MenuItem::action("Quit duckyPad Studio", Quit),
+                    ],
                     disabled: false,
                 },
                 Menu {
