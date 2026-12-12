@@ -79,9 +79,7 @@ pub fn status(state: &ConnectionState) -> Status {
     }
 }
 
-/// System Settings, Privacy & Security, Input Monitoring.
-pub const INPUT_MONITORING_URL: &str =
-    "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent";
+pub use dp_macos::INPUT_MONITORING_SETTINGS_URL as INPUT_MONITORING_URL;
 
 #[cfg(test)]
 mod tests {

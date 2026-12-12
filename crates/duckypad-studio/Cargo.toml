@@ -20,6 +20,7 @@ fake-device = ["dp-device/fake", "dep:dp-proto", "dp-proto/fake"]
 
 [dependencies]
 dp-device = { workspace = true, default-features = false, features = ["hid"] }
+dp-macos.workspace = true
 dp-model.workspace = true
 dp-proto = { workspace = true, optional = true }
 dp-script.workspace = true

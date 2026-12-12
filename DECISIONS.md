@@ -75,3 +75,10 @@ Accepted divergences, never seen in real scripts: integer `/` folding with opera
 - Context: CLAUDE.md keeps logic out of the GPUI layer so it can be tested without a window. The app needs selection, edit tracking, per-script diagnostics, profile operations and save preparation.
 - Decision: `dp-workspace::Workspace` owns the card as read (`base`), the edited card, the selection and diagnostics. Compiles are `Job`s the app runs on a background executor and hands back with `finish_compile`, which drops stale results. Saving uses the plan from `prepare_save` as the reviewed plan: `dp_sync::save` only writes if the plan it makes after re-reading the device equals it, so a card changed since reading stops the save before any write.
 - Consequences: the GPUI crate only renders views and forwards events. 26 unit and fake-device tests cover the state.
+
+## DEC-011: `unsafe` only in `dp-macos`, for macOS framework calls
+
+- Date: 2026-12-12. Status: accepted (DPS-100).
+- Context: the workspace forbids `unsafe`. Checking and requesting Input Monitoring needs `IOHIDCheckAccess` and `IOHIDRequestAccess` from IOKit, which have no safe Rust binding in our pinned dependencies.
+- Decision: a small `dp-macos` crate sets its own lints: `unsafe_code = "deny"` with `#[allow]` only on the FFI module, and `clippy::undocumented_unsafe_blocks = "deny"`. Constants come from the macOS SDK header (`hidsystem/IOHIDLib.h`), quoted in comments. Every other crate keeps `unsafe_code = "forbid"`.
+- Consequences: one reviewed place for platform calls. The NSColorPanel bridge (DPS-101), if chosen, goes here too.

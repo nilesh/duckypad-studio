@@ -18,6 +18,7 @@ dp-model = { path = "crates/dp-model" }
 dp-script = { path = "crates/dp-script" }
 dp-sync = { path = "crates/dp-sync" }
 dp-workspace = { path = "crates/dp-workspace" }
+dp-macos = { path = "crates/dp-macos" }
 
 # External crates: exact versions only (see CLAUDE.md)
 thiserror = "=2.0.21"

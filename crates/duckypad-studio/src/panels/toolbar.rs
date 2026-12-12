@@ -96,7 +96,7 @@ pub fn banners(s: &Studio, cx: &mut Context<Studio>) -> Vec<AnyElement> {
                 .into_any_element(),
         );
     }
-    if st.needs_permission {
+    if st.needs_permission || s.permission_denied {
         out.push(
             v_flex()
                 .px_3()

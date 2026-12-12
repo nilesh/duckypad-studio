@@ -40,6 +40,8 @@ pub struct Studio {
     pub tab: ScriptKind,
     /// An interrupted save found for the connected device.
     pub unfinished: Option<(Backup, Journal)>,
+    /// Input Monitoring was denied (checked at start and on Retry, DPS-100).
+    pub permission_denied: bool,
     /// Backups of the device shown on the Backups screen.
     pub backups: Vec<Backup>,
     pub name_input: Entity<InputState>,
@@ -189,6 +191,7 @@ impl Studio {
             screen: Screen::Editor,
             tab: ScriptKind::Press,
             unfinished: None,
+            permission_denied: dp_macos::input_monitoring() == dp_macos::Access::Denied,
             backups: Vec::new(),
             name_input,
             key_color_input,
@@ -211,6 +214,12 @@ impl Studio {
 
     /// Asks the device thread to connect now (after granting permission).
     pub fn retry(&mut self, cx: &mut Context<Self>) {
+        // Shows the system prompt if it was never answered; otherwise checks.
+        if dp_macos::input_monitoring() != dp_macos::Access::Granted {
+            dp_macos::request_input_monitoring();
+        }
+        self.permission_denied = dp_macos::input_monitoring() == dp_macos::Access::Denied;
+        cx.notify();
         let handle = self.handle.clone();
         cx.background_spawn(async move {
             let _ = handle.run(|_| Ok(()));
