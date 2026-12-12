@@ -1,8 +1,8 @@
 # duckyPad Studio
 
-A native macOS app for the [duckyPad (2020)](https://github.com/dekuNukem/duckyPad), the original 15-key macropad by dekuNukem. It reads your profiles over USB, lets you edit keys, colours and duckyScript, compiles the scripts to bytecode and writes the changes back. It is written in Rust with [GPUI](https://www.gpui.rs) and runs without `sudo`.
+A native macOS app for the [duckyPad (2020)](https://github.com/dekuNukem/duckyPad), the original 15-key macropad by dekuNukem. It reads your profiles over USB, lets you edit keys, colours and duckyScript, compiles the scripts to bytecode and writes the changes back. It can also switch the duckyPad's profile to match the app in front, from the menu bar. It is written in Rust with [GPUI](https://www.gpui.rs) and runs without `sudo`.
 
-It replaces the official Python/Tk configurator, which on macOS has to be started with `sudo` from a terminal.
+It replaces the official Python/Tk configurator and profile autoswitcher, which on macOS have to be started with `sudo` from a terminal.
 
 ![duckyPad Studio main window](docs/images/main-window.png)
 
@@ -28,12 +28,28 @@ It replaces the official Python/Tk configurator, which on macOS has to be starte
 - If the device is busy it waits and retries. A save interrupted by unplugging the device can be finished later.
 - The Backups window lists every backup. You can compare one with the device and restore it, and a restore can be undone.
 
+![The script editor window with the duckyScript help sidebar](docs/images/script-editor.png)
+
+**Auto-switch**
+- Switches the duckyPad to the right profile when you bring an app to the front. macOS tells the app when another app becomes active, so there is no polling, and it needs no extra permission.
+- Rules match an app by its bundle ID (so they survive the app being renamed or updated) or by part of its name, as the official autoswitcher does. The profile comes from a list of the duckyPad's own profiles, so a name can't be mistyped. The first enabled rule from the top wins; you choose what happens when none matches.
+- Imports your rules from the official autoswitcher, with a preview first.
+- Waits for quick app switches to settle, skips the command when the duckyPad is already on that profile (even if you changed it with + or −), and retries politely when the duckyPad is busy. It pauses while the app reads or saves the card.
+- Sets the duckyPad's clock from the Mac whenever it connects, as the official autoswitcher does.
+
+![The Auto-switch screen with its rules and rule editor](docs/images/autoswitch.png)
+
+**Menu bar**
+- A menu bar item shows the duckyPad's profile while switching is on, or Paused. Its menu turns switching on and off, pauses it, opens the window, and holds the Hide Dock icon and Start at login settings.
+- With auto-switch on, closing the window keeps the app running in the menu bar, still switching. ⌘Q asks whether to keep it running or quit. With auto-switch off, closing the window quits, as before.
+- Start at login starts the app with no window, in the menu bar only.
+
 **Command line:** `dp-cli` does the same things from a terminal (see below).
 
 ### What it does not do (yet)
 
-- Profile auto-switching based on the frontmost app is the next goal, after the configurator.
-- Firmware updates and troubleshooting come after that.
+- Auto-switch rules that look at window titles (for example one browser tab) are planned; they need the Accessibility permission.
+- Firmware updates and troubleshooting are the next goal.
 - duckyPad Pro, Windows and Linux are out of scope.
 
 ## Requirements
@@ -79,7 +95,14 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" scripts/bundle-app.
 6. **Undo or revert** with the button next to Save, or from the Edit menu.
 7. **Backups** are under **duckyPad Studio › Backups…** and in the device menu.
 
-Backups are stored in `~/Library/Application Support/duckyPad Studio/backups/<serial>/`.
+### Auto-switch
+
+1. Open the **Auto-switch** tab. If you used the official autoswitcher, choose **Import…** to bring its rules over, then quit the official app so the two don't both switch.
+2. Choose **Add rule**. It starts with the app you were last in; pick another running app, or match by part of the name, and pick the duckyPad profile.
+3. Turn on **Switch profiles to match the app in front**. The tab's tag reads On, Paused or Off.
+4. Close the window: the app stays in the menu bar and keeps switching. Use the menu bar item to pause, open the window or quit.
+
+App data lives in `~/Library/Application Support/duckyPad Studio/`: `backups/<serial>/`, the auto-switch rules in `autoswitch.json`, and app settings in `settings.json`.
 
 > Scripts are stored as plain text on the duckyPad's SD card. Don't put passwords or other secrets in macros.
 
@@ -92,8 +115,8 @@ Backups are stored in `~/Library/Application Support/duckyPad Studio/backups/<se
 | ⌘F | Find (script editor) |
 | ⌘/ | Comment or uncomment lines (script editor window) |
 | ⌘L | Go to line (script editor window) |
-| ⌘W | Close the current window |
-| ⌘Q | Quit |
+| ⌘W | Close the current window (with auto-switch on, the main window closes into the menu bar) |
+| ⌘Q | Quit (with auto-switch on, asks Keep Running or Quit first) |
 
 ## Command line: `dp-cli`
 
@@ -128,7 +151,8 @@ A Cargo workspace. All device, file-format and compiler logic lives in library c
 | `dp-script` | duckyScript to DSVM 2 bytecode compiler, byte-identical to DuckStack |
 | `dp-sync` | Card dump, backups, the plan of changed files, and the journaled save with verification |
 | `dp-workspace` | Editing state, undo history and script help for the app |
-| `dp-macos` | macOS-only pieces: Input Monitoring and the system colour panel |
+| `dp-autoswitch` | Auto-switch rules, matching, storage, import of the official rules, and the switch policy |
+| `dp-macos` | macOS-only pieces: Input Monitoring, the colour panel, the app in front, the menu bar item and the login item |
 | `dp-cli` | The command line tool |
 | `duckypad-studio` | The GPUI app |
 
@@ -156,7 +180,7 @@ How the project is run:
 ## Roadmap
 
 1. **Configurator.** Read, edit, compile, back up and write profiles. Built. A signed release is coming soon.
-2. **Profile auto-switcher.** Switch the duckyPad's profile to match the frontmost app. Planned.
+2. **Profile auto-switcher.** Switch the duckyPad's profile to match the app in front, from the menu bar. Built; window-title rules to follow.
 3. **Firmware updates and troubleshooting.** Guided firmware updates and health checks. Planned.
 
 ## Credits
