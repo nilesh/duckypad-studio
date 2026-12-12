@@ -33,7 +33,7 @@ Decision: the app rejects compiled scripts over 57,344 bytes and scripts using m
 
 Firmware 3.0.4 has no `IS_LANDSCAPE` handling (`parse_profile_config_line` reads only `z`, `BG_COLOR`, `SWCOLOR_`, `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS`). Landscape is a duckyPad Pro feature that the official configurator shares.
 
-Proposal: remove the orientation setting from the profile settings panel and the landscape view from the design. Keep an existing `IS_LANDSCAPE 1` line verbatim. Needs Nilesh's decision because the design shows it.
+Decision (accepted by Nilesh, 12 Dec 2026): no orientation setting in the app and no landscape view in the design. An existing `IS_LANDSCAPE 1` line is kept verbatim (DEC-004).
 
 ## DEC-004: Pro-only config lines
 
@@ -82,3 +82,10 @@ Accepted divergences, never seen in real scripts: integer `/` folding with opera
 - Context: the workspace forbids `unsafe`. Checking and requesting Input Monitoring needs `IOHIDCheckAccess` and `IOHIDRequestAccess` from IOKit, which have no safe Rust binding in our pinned dependencies.
 - Decision: a small `dp-macos` crate sets its own lints: `unsafe_code = "deny"` with `#[allow]` only on the FFI module, and `clippy::undocumented_unsafe_blocks = "deny"`. Constants come from the macOS SDK header (`hidsystem/IOHIDLib.h`), quoted in comments. Every other crate keeps `unsafe_code = "forbid"`.
 - Consequences: one reviewed place for platform calls. The NSColorPanel bridge (DPS-101), if chosen, goes here too.
+
+## DEC-012: Ad-hoc signing until a Developer ID is available
+
+- Date: 2026-12-12. Status: accepted (DPS-007).
+- Context: Nilesh does not have an Apple Developer ID yet and will get one. Notarisation (DPS-103) needs it.
+- Decision: `scripts/bundle-app.sh` signs the bundle ad-hoc with the hardened runtime. `SIGN_IDENTITY="Developer ID Application: …"` switches it to a real identity without other changes. DPS-103 stays Draft until the ID exists.
+- Consequences: macOS ties permissions such as Input Monitoring to the code signature, and an ad-hoc signature changes with every build, so the grant may need renewing after a rebuild. A self-signed code-signing certificate in Nilesh's login keychain would keep it stable until the Developer ID arrives (needs his go-ahead, since it adds an identity to his keychain).

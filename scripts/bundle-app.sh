@@ -2,8 +2,8 @@
 # Wrap the duckypad-studio binary in a .app bundle (DPS-007).
 # Usage: scripts/bundle-app.sh [debug|release]   (default: debug)
 # Debug bundles use the ".dev" bundle ID so they never clash with a release install.
-# Signing is a separate step (DPS-007, needs a Developer ID); this bundle is unsigned
-# apart from the ad-hoc signature the linker adds.
+# Signing (DPS-007, DEC-012): ad-hoc with the hardened runtime unless
+# SIGN_IDENTITY names a keychain identity, e.g. "Developer ID Application: ...".
 set -euo pipefail
 profile=${1:-debug}
 root=${0:A:h:h}
@@ -35,4 +35,6 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 </dict></plist>
 PLIST
+codesign --force --options runtime --timestamp=none --sign "${SIGN_IDENTITY:--}" "$app" >&2
+codesign --verify --strict "$app" >&2
 echo "$app"
