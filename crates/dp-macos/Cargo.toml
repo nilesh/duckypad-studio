@@ -9,8 +9,8 @@ authors.workspace = true
 repository.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "=0.6.5"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSColor", "NSColorPanel", "NSColorSpace", "NSPanel", "NSResponder", "NSWindow", "objc2-core-foundation"] }
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["std", "NSColor", "NSColorPanel", "NSColorSpace", "NSPanel", "NSResponder", "NSWindow", "objc2-core-foundation"] }
 
 # The only crate allowed to use `unsafe`, for FFI calls into macOS frameworks
 # (DEC-011). Every unsafe block carries a SAFETY comment. Otherwise the same

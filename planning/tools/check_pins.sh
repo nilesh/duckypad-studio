@@ -5,7 +5,9 @@ cd "$(dirname "$0")/../.."
 bad=$(awk '/^\[workspace.dependencies\]/{f=1;next} /^\[/{f=0} f && /=/ && !/path *=/ && !/^#/' Cargo.toml | grep -v '"=' || true)
 if [ -n "$bad" ]; then echo "Unpinned dependencies:"; echo "$bad"; exit 1; fi
 for m in crates/*/Cargo.toml; do
-  if grep -E '^[a-zA-Z0-9_-]+ *= *"[^=]' "$m" | grep -v -E '^(name|description|version|edition|license|rust-version|repository|default|hid|fake|path) ' ; then
+  # Only dependency sections; [package], [features] and [lints] have their own keys.
+  deps=$(awk '/^\[/{f=($0 ~ /dependencies/)} f && !/^\[/' "$m")
+  if echo "$deps" | grep -E '^[a-zA-Z0-9_-]+ *= *("|\{ *version)' ; then
     echo "Crate-level dependency not from the workspace in $m"; exit 1
   fi
 done
