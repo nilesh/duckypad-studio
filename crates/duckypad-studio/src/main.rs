@@ -5,6 +5,8 @@
 
 extern crate gpui_kit as gpui;
 
+#[allow(dead_code)] // tokens used by the mockup layout, in progress
+mod design;
 mod panels;
 mod status;
 mod studio;
@@ -26,6 +28,7 @@ fn main() {
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
+            design::install_fonts(cx);
             cx.activate(true);
             let bounds = Bounds::centered(None, size(px(1280.), px(860.)), cx);
             let options = WindowOptions {

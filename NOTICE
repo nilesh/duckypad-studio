@@ -12,3 +12,7 @@ projects by dekuNukem and the duckyPad contributors:
 
 Their licence texts are kept in vendor/upstream/*/LICENSE.
 duckyPad Studio is not affiliated with or endorsed by dekuNukem.
+
+Fonts in assets/fonts are embedded in the app:
+- Inter 4.1, Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1 (assets/fonts/Inter-OFL.txt).
+- JetBrains Mono 2.304, Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono), SIL Open Font License 1.1 (assets/fonts/JetBrainsMono-OFL.txt).
