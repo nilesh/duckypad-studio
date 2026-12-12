@@ -68,3 +68,10 @@ Accepted divergences, never seen in real scripts: integer `/` folding with opera
 - Context: GPUI 0.3.0 (official, `zed-industries/gpui`) was published on 9 Dec 2026. GPUI Kit `main` moved to it at commit `5e6fdb4`, but that commit cannot be used as a git dependency: `crates/component-macros` sets `default-features = false` on a workspace dependency that keeps default features, which edition 2024 rejects, so Cargo skips the crate and resolution fails. The published `gpui-kit 0.13.0` builds on `gpui-pre 0.3.16` (the Kit team's packaging of GPUI before the move).
 - Decision: depend on `gpui-kit = "=0.13.0"` from crates.io. It enables GPUI's `runtime_shaders` on macOS, so the app builds with the Command Line Tools alone (no Xcode `metal` compiler).
 - Consequences: we are one step behind official GPUI. Move to the first GPUI Kit release that targets official `gpui` 0.3.x; the app crate is a thin layer, so the change is limited to `crates/duckypad-studio`. Report the manifest bug upstream.
+
+## DEC-010: Editing state in a UI-free `dp-workspace` crate
+
+- Date: 2026-12-12. Status: accepted (DPS-080).
+- Context: CLAUDE.md keeps logic out of the GPUI layer so it can be tested without a window. The app needs selection, edit tracking, per-script diagnostics, profile operations and save preparation.
+- Decision: `dp-workspace::Workspace` owns the card as read (`base`), the edited card, the selection and diagnostics. Compiles are `Job`s the app runs on a background executor and hands back with `finish_compile`, which drops stale results. Saving uses the plan from `prepare_save` as the reviewed plan: `dp_sync::save` only writes if the plan it makes after re-reading the device equals it, so a card changed since reading stops the save before any write.
+- Consequences: the GPUI crate only renders views and forwards events. 26 unit and fake-device tests cover the state.

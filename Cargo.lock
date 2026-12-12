@@ -1595,6 +1595,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "dp-workspace"
+version = "0.1.0"
+dependencies = [
+ "dp-device",
+ "dp-model",
+ "dp-proto",
+ "dp-script",
+ "dp-sync",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "duckypad-studio"
 version = "0.1.0"
 dependencies = [

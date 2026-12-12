@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use dp_device::{Connector, DeviceHandle, Timing};
 use dp_model::{Card, ProfileName, Severity};
-use dp_sync::{BackupStore, DumpProgress, Plan, SaveOutcome, SaveProgress, SyncError};
+use dp_sync::{BackupStore, Plan, SaveOutcome, SaveProgress, SyncError};
 
 #[derive(Debug, Parser)]
 #[command(name = "dp-cli", version, about = "duckyPad (2020) command line")]
@@ -275,36 +275,24 @@ fn run(
         }
         Command::Dump { out: dir } => {
             let store = store(cli.backups)?;
-            let lease = handle.lease()?;
-            let serial = lease.run(|s| s.refresh_info().map(|i| i.serial()))?;
-            let firmware = lease.run(|s| Ok(s.info().firmware.to_string()))?;
-            let cache = store.md5_cache(&serial)?;
+            let (serial, firmware) = handle.run(|s| {
+                let i = s.refresh_info()?;
+                Ok((i.serial(), s.info().firmware.to_string()))
+            })?;
             writeln!(
                 out,
                 "Reading duckyPad {serial} (firmware {firmware}). Keys pause until it restarts."
             )?;
-            let (card, fetched) = lease.run(move |s| {
-                let mut fetched = 0usize;
-                let card = dp_sync::dump_card(s, &cache, &mut |p| {
-                    if matches!(p, DumpProgress::Fetching { .. }) {
-                        fetched += 1;
-                    }
-                })
-                .map_err(|e| dp_device::DeviceError::Protocol(e.to_string()))?;
-                Ok((card, fetched))
-            })?;
-            writeln!(out, "Restarting the duckyPad...")?;
-            lease.finish()?;
-            let backup = store.create(&serial, &firmware, "dump", &card)?;
+            let r = dp_sync::read_card(&handle, &store, "dump", |_| {})?;
             writeln!(
                 out,
                 "{} files ({} read individually). Backup: {}",
-                card.files().len(),
-                fetched,
-                backup.dir.display()
+                r.card.files().len(),
+                r.fetched,
+                r.backup.display()
             )?;
             if let Some(dir) = dir {
-                card.write_dir(&dir)?;
+                r.card.write_dir(&dir)?;
                 writeln!(out, "Written to {}", dir.display())?;
             }
         }

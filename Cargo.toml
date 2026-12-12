@@ -17,6 +17,7 @@ dp-device = { path = "crates/dp-device", default-features = false }
 dp-model = { path = "crates/dp-model" }
 dp-script = { path = "crates/dp-script" }
 dp-sync = { path = "crates/dp-sync" }
+dp-workspace = { path = "crates/dp-workspace" }
 
 # External crates: exact versions only (see CLAUDE.md)
 thiserror = "=2.0.21"

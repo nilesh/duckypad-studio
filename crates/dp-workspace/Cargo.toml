@@ -1,0 +1,24 @@
+[package]
+name = "dp-workspace"
+description = "duckyPad Studio editing state: card as read, edits, selection, diagnostics (UI-free)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+dp-model.workspace = true
+dp-script.workspace = true
+dp-sync.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+dp-device = { workspace = true, default-features = false, features = ["fake"] }
+dp-proto = { workspace = true, features = ["fake"] }
+dp-sync = { workspace = true, features = ["fake"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

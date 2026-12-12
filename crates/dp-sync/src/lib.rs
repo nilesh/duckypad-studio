@@ -15,6 +15,7 @@ mod compile;
 mod dump;
 mod error;
 mod plan;
+mod read;
 mod save;
 
 pub use backup::{Backup, BackupStore, Journal, JournalStatus, Manifest};
@@ -22,6 +23,7 @@ pub use compile::{CompileProblem, compile_card};
 pub use dump::{DumpProgress, dump_card};
 pub use error::SyncError;
 pub use plan::{Op, Plan, plan, verify};
+pub use read::{ReadCard, read_card};
 pub use save::{SaveOutcome, SaveProgress, apply_op, resume, save};
 
 /// MD5 of some bytes as lowercase hex.
