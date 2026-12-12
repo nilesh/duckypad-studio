@@ -6,8 +6,10 @@
 //! - [`rules`]: rules, matching and the decision for an app (DPS-110).
 //! - [`store`]: `autoswitch.json` in the app's support folder (DPS-110).
 //! - [`import`]: rules from the official autoswitcher's `config.txt` (DPS-114).
+//! - [`policy`]: when to send a switch, retries and pauses (DPS-112).
 
 pub mod import;
+pub mod policy;
 pub mod rules;
 pub mod store;
 

@@ -16,7 +16,7 @@ pub use actor::{ConnectionState, DeviceEvent, DeviceHandle, FileLease};
 pub use config::{SUPPORTED_FIRMWARE, Timing};
 pub use connector::{Connector, Found};
 pub use error::DeviceError;
-pub use session::{Session, WalkEntry};
+pub use session::{GotoOutcome, Session, WalkEntry};
 
 #[cfg(feature = "hid")]
 pub use connector::HidConnector;
