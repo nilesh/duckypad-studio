@@ -260,7 +260,10 @@ fn progress(s: &Studio, step: usize) -> Div {
         let done = i < step;
         let run = i == step;
         let label = if i == 1 {
-            format!("Write {files} files")
+            match files {
+                1 => "Write 1 file".to_string(),
+                n => format!("Write {n} files"),
+            }
         } else {
             (*label).to_string()
         };

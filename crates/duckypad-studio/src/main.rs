@@ -44,28 +44,55 @@ fn quit(cx: &mut App) {
         cx.quit();
         return;
     };
-    let allowed = window
-        .update(cx, |_, window, cx| {
-            studio
-                .update(cx, |s, cx| s.request_quit(window, cx))
-                .unwrap_or(true)
-        })
-        .unwrap_or(true);
-    if allowed {
-        cx.quit();
+    // Deferred: a menu or key action can arrive while a window is being
+    // updated, and the main window cannot be updated from inside it.
+    cx.defer(move |cx| {
+        let allowed = window
+            .update(cx, |_, window, cx| {
+                studio
+                    .update(cx, |s, cx| s.request_quit(window, cx))
+                    .unwrap_or(true)
+            })
+            .unwrap_or(true);
+        if allowed {
+            cx.quit();
+        }
+    });
+}
+
+/// Cmd+W: closes the Backups or script editor window in front; on the
+/// main window it is the same as Quit.
+fn close_window(cx: &mut App) {
+    let main = cx.try_global::<MainView>().map(|m| m.0.window_id());
+    match cx.active_window() {
+        Some(w) if Some(w.window_id()) != main => {
+            cx.defer(move |cx| {
+                let _ = w.update(cx, |_, window, _| window.remove_window());
+            });
+        }
+        _ => quit(cx),
     }
 }
 
 /// Runs `f` on the main window's Studio, if the window is open.
-fn with_studio(cx: &mut App, f: impl FnOnce(&mut Studio, &mut Window, &mut Context<Studio>)) {
+fn with_studio(
+    cx: &mut App,
+    f: impl FnOnce(&mut Studio, &mut Window, &mut Context<Studio>) + 'static,
+) {
     let Some(MainView(window, studio)) = cx
         .try_global::<MainView>()
         .map(|m| MainView(m.0, m.1.clone()))
     else {
         return;
     };
-    let _ = window.update(cx, |_, window, cx| {
-        let _ = studio.update(cx, |s, cx| f(s, window, cx));
+    // Deferred for the same reason as in `quit`.
+    cx.defer(move |cx| {
+        let result = window.update(cx, |_, window, cx| {
+            let _ = studio.update(cx, |s, cx| f(s, window, cx));
+        });
+        if let Err(e) = result {
+            tracing::warn!(%e, "main window not available for an app action");
+        }
     });
 }
 
@@ -92,7 +119,7 @@ fn main() {
             ]);
             crate::panels::script_window::bind_keys(cx);
             cx.on_action(|_: &Quit, cx| quit(cx));
-            cx.on_action(|_: &CloseWindow, cx| quit(cx));
+            cx.on_action(|_: &CloseWindow, cx| close_window(cx));
             cx.on_action(|_: &Undo, cx| with_studio(cx, |s, w, cx| s.undo(w, cx)));
             cx.on_action(|_: &Redo, cx| with_studio(cx, |s, w, cx| s.redo(w, cx)));
             cx.on_action(|_: &RevertAll, cx| with_studio(cx, |s, w, cx| s.revert(w, cx)));
@@ -131,8 +158,12 @@ fn main() {
                 },
             ]);
             // Closing the last window quits, as for a single-window utility.
-            cx.on_window_closed(|cx, _| {
-                if cx.windows().is_empty() {
+            // Closing the main window quits (after its checks); closing the
+            // Backups or script editor window does not.
+            cx.on_window_closed(|cx, closed| {
+                let main = cx.try_global::<MainView>().map(|m| m.0.window_id());
+                tracing::info!(?closed, ?main, left = cx.windows().len(), "window closed");
+                if Some(closed) == main || cx.windows().is_empty() {
                     cx.quit();
                 }
             })

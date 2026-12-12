@@ -842,8 +842,19 @@ impl Studio {
         cx.notify();
     }
 
+    /// Brings the Save window forward (a click on the blocked main window).
+    pub fn focus_save_window(&mut self, cx: &mut Context<Self>) {
+        if let Some(h) = self.save_window {
+            let _ = h.update(cx, |_, w, _| w.activate_window());
+        }
+    }
+
     /// Opens the Backups window, or brings it forward.
     pub fn open_backups_window(&mut self, cx: &mut Context<Self>) {
+        tracing::info!(
+            open = self.backups_window.is_some(),
+            "Backups window requested"
+        );
         self.close_popover(cx);
         self.refresh_backups();
         if let Some(h) = self.backups_window
@@ -1189,8 +1200,9 @@ impl Studio {
         }
     }
 
-    /// Opens the Save window as a sheet on the main window: macOS keeps the
-    /// main window visible and blocks it until the sheet closes.
+    /// Opens the Save window: its own window with a title bar, centred over
+    /// the main window, which stays visible and ignores clicks until it
+    /// closes (DEC-013).
     fn open_save_window(&mut self, cx: &mut Context<Self>) {
         if self.save_window.is_some() {
             return;
@@ -1203,7 +1215,6 @@ impl Studio {
                 ..Default::default()
             }),
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            kind: WindowKind::Dialog,
             is_resizable: false,
             is_minimizable: false,
             ..Default::default()

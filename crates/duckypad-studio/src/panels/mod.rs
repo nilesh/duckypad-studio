@@ -64,6 +64,7 @@ impl Render for Studio {
         };
 
         v_flex()
+            .relative()
             .size_full()
             .bg(c(WINDOW_BG))
             .text_color(c(INK))
@@ -79,6 +80,21 @@ impl Render for Studio {
                     .child(body)
                     .children(busy_overlay(self)),
             )
+            // While the Save window is open the main window stays visible
+            // but ignores clicks; a click brings the Save window forward.
+            .when(self.sheet.is_some(), |el| {
+                el.child(
+                    div()
+                        .id("save-blocker")
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .bg(ca(0x1D1D1F, 0.12))
+                        .occlude()
+                        .on_click(cx.listener(|s, _, _, cx| s.focus_save_window(cx))),
+                )
+            })
     }
 }
 

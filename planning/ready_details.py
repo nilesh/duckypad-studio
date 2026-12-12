@@ -131,7 +131,7 @@ READY.update({
                         "Review sheet lists the files to write and delete from a plan against the card as read; folder deletes need a second checkbox.",
                         "The save runs `dp_sync::save` and only proceeds if the fresh plan equals the reviewed plan; otherwise it stops and asks to review again.",
                         "Progress shows the step; an interrupted save offers Resume from the journal.",
-                        "The review and progress open in their own window, a sheet on the main window that blocks it until closed (DEC-013, artboard Save, updated 12 Dec 2026). Closing it cancels unless writing has started."],
+                        "The review and progress open in their own titled window centred over the main window; the main window stays visible but takes no clicks until it closes (DEC-013, artboard Save, updated 12 Dec 2026). Closing it cancels unless writing has started."],
                     api="`Workspace::prepare_save() -> Result<PreparedSave{target, plan}, Vec<CompileProblem>>`, `after_save(Card)`",
                     ac=["**Given** one renamed key **when** reviewed **then** only that profile's config.txt and profile_info.txt are listed (no profile_info change if unchanged).",
                         "**Given** the device changed since reading **when** saving **then** the save stops before writing and asks to review again.",
