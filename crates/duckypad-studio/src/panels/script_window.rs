@@ -374,7 +374,7 @@ fn pill(on: bool) -> (u32, u32) {
 }
 
 impl Render for ScriptWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (title, press_has, release_has, diag) = {
             let s = self.studio.read(cx);
             let key = s.ws.selected_key();
@@ -396,6 +396,8 @@ impl Render for ScriptWindow {
                 key.and_then(|k| s.ws.diagnostic(k, self.tab)).cloned(),
             )
         };
+        // The window's own title bar names the key, as on the artboard.
+        window.set_window_title(&title);
         let problems = diag.as_ref().map(problem_lines).unwrap_or_default();
         let errors = problems
             .iter()
@@ -994,18 +996,6 @@ impl Render for ScriptWindow {
             .bg(c(0xFFFFFF))
             .text_color(c(INK))
             .font_family(SANS)
-            .child(
-                h_flex()
-                    .h(px(40.))
-                    .flex_none()
-                    .justify_center()
-                    .border_b_1()
-                    .border_color(c(BORDER_SOFT))
-                    .bg(c(WINDOW_BG))
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(title),
-            )
             .child(toolbar)
             .child(
                 h_flex()
