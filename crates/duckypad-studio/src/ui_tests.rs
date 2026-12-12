@@ -11,7 +11,10 @@ use dp_sync::BackupStore;
 use gpui_kit::component::Root;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
+use crate::autoswitch::{AutoSwitch, AutoSwitchGlobal, Mode};
 use crate::studio::Studio;
+use dp_autoswitch::rules::AppMatch;
+use dp_autoswitch::{ActiveApp, RuleIssue};
 
 fn sample_card() -> Card {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -29,10 +32,24 @@ struct Rig {
 }
 
 fn open(cx: &mut TestAppContext) -> (Rig, &mut VisualTestContext) {
+    open_with(cx, false)
+}
+
+/// With `auto`, the app-level auto-switcher is installed first, as `main`
+/// does, with its rules file in the test's temporary folder.
+fn open_with(cx: &mut TestAppContext, auto: bool) -> (Rig, &mut VisualTestContext) {
     cx.update(gpui_kit::init);
     let device = FakeDuckyPad::with_files(sample_card().into_files());
     let handle = DeviceHandle::spawn(Box::new(FakeConnector::new(device.clone())), Timing::fast());
     let tmp = tempfile::tempdir().unwrap();
+    if auto {
+        let path = tmp.path().join("autoswitch.json");
+        let h = handle.clone();
+        cx.update(|cx| {
+            let a = cx.new(|cx| AutoSwitch::new(h, Some(path), cx));
+            cx.set_global(AutoSwitchGlobal(a));
+        });
+    }
     let store = BackupStore::new(tmp.path());
     let mut studio = None;
     let (_root, vcx) = cx.add_window_view(|window, cx| {
@@ -378,4 +395,145 @@ fn editor_window_closes_when_the_card_is_gone(cx: &mut TestAppContext) {
     });
     settle(cx);
     assert_eq!(window_count(cx), 1);
+}
+
+// ---------------- Auto-switch (DPS-112, DPS-113) ----------------
+
+fn auto(cx: &mut VisualTestContext) -> Entity<AutoSwitch> {
+    cx.update(|_, cx| cx.global::<AutoSwitchGlobal>().0.clone())
+}
+
+fn rules_file(rig: &Rig) -> String {
+    std::fs::read_to_string(rig._tmp.path().join("autoswitch.json")).unwrap_or_default()
+}
+
+#[gpui_kit::test]
+fn add_rule_saves_it(cx: &mut TestAppContext) {
+    let (rig, cx) = open_with(cx, true);
+    read(&rig, cx);
+    let a = auto(cx);
+    assert_eq!(
+        a.read_with(cx, |a, _| a.profile_names().len()),
+        7,
+        "profiles from the read"
+    );
+    rig.studio
+        .update_in(cx, |s, window, cx| s.auto_add(window, cx));
+    let (n, target) = a.read_with(cx, |a, _| {
+        (a.rules.rules.len(), a.rules.rules[0].target.clone())
+    });
+    assert_eq!(
+        (n, target.as_str()),
+        (1, "Welcome"),
+        "first profile by default"
+    );
+    assert!(
+        rules_file(&rig).contains("\"target\": \"Welcome\""),
+        "{}",
+        rules_file(&rig)
+    );
+    assert!(
+        rig.studio.read_with(cx, |s, _| s.auto_sel.is_some()),
+        "new rule is selected"
+    );
+}
+
+#[gpui_kit::test]
+fn reorder_rules(cx: &mut TestAppContext) {
+    let (rig, cx) = open_with(cx, true);
+    let a = auto(cx);
+    cx.update(|_, cx| {
+        a.update(cx, |a, cx| {
+            a.add_rule(AppMatch::NameContains("Ghostty".into()), "Numpad", cx);
+            a.add_rule(AppMatch::BundleId("com.apple.Safari".into()), "Browser", cx);
+            a.move_rule(2, true, cx);
+        })
+    });
+    let order: Vec<u32> = a.read_with(cx, |a, _| a.rules.rules.iter().map(|r| r.id).collect());
+    assert_eq!(order, vec![2, 1]);
+    let file = rules_file(&rig);
+    assert!(
+        file.find("com.apple.Safari") < file.find("Ghostty"),
+        "{file}"
+    );
+}
+
+#[gpui_kit::test]
+fn target_not_on_device_tag(cx: &mut TestAppContext) {
+    let (rig, cx) = open_with(cx, true);
+    read(&rig, cx);
+    let a = auto(cx);
+    let id = cx.update(|_, cx| {
+        a.update(cx, |a, cx| {
+            a.add_rule(AppMatch::NameContains("Steam".into()), "Games", cx)
+        })
+    });
+    assert_eq!(
+        a.read_with(cx, |a, _| a.issues(id)),
+        vec![RuleIssue::NotOnDevice]
+    );
+    // Names are compared exactly, as the firmware does.
+    cx.update(|_, cx| {
+        a.update(cx, |a, cx| {
+            a.edit_rule(id, cx, |r| r.target = "numpad".into())
+        })
+    });
+    assert_eq!(
+        a.read_with(cx, |a, _| a.issues(id)),
+        vec![RuleIssue::NotOnDevice]
+    );
+    cx.update(|_, cx| {
+        a.update(cx, |a, cx| {
+            a.edit_rule(id, cx, |r| r.target = "Numpad".into())
+        })
+    });
+    assert!(a.read_with(cx, |a, _| a.issues(id)).is_empty());
+}
+
+#[gpui_kit::test]
+fn switch_off_sets_tag(cx: &mut TestAppContext) {
+    let (rig, cx) = open_with(cx, true);
+    read(&rig, cx);
+    let a = auto(cx);
+    assert_eq!(
+        a.read_with(cx, |a, _| a.mode()),
+        Mode::Off,
+        "off until turned on"
+    );
+    cx.update(|_, cx| a.update(cx, |a, cx| a.set_enabled(true, cx)));
+    assert_eq!(a.read_with(cx, |a, _| a.mode()), Mode::On);
+    cx.update(|_, cx| a.update(cx, |a, cx| a.set_paused(true, cx)));
+    assert_eq!(a.read_with(cx, |a, _| a.mode()), Mode::Paused);
+    cx.update(|_, cx| a.update(cx, |a, cx| a.set_enabled(false, cx)));
+    assert_eq!(a.read_with(cx, |a, _| a.mode()), Mode::Off);
+    assert!(rules_file(&rig).contains("\"enabled\": false"));
+}
+
+#[gpui_kit::test]
+fn switches_the_device_for_the_app_in_front(cx: &mut TestAppContext) {
+    let (rig, cx) = open_with(cx, true);
+    read(&rig, cx);
+    let a = auto(cx);
+    cx.update(|_, cx| {
+        a.update(cx, |a, cx| {
+            a.add_rule(AppMatch::NameContains("Ghostty".into()), "Numpad", cx);
+            a.set_enabled(true, cx);
+            a.on_front_app(ActiveApp::new(Some("com.mitchellh.ghostty"), "Ghostty"));
+        })
+    });
+    for _ in 0..40 {
+        settle(cx);
+        if rig.device.state().current_profile == 6 {
+            break;
+        }
+    }
+    assert_eq!(
+        rig.device.state().current_profile,
+        6,
+        "Numpad is profile 6 on the sample card"
+    );
+    assert_eq!(
+        a.read_with(cx, |a, _| a.device_profile.clone()),
+        Some("Numpad".into())
+    );
 }

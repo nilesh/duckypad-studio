@@ -1,6 +1,7 @@
 //! Rendering, laid out as the design canvas's Main window: title bar, then
 //! the keypad section and the key editor card side by side on #F6F6F8.
 
+pub mod autoswitch;
 pub mod backups;
 pub mod device;
 pub mod editor_card;
@@ -39,29 +40,31 @@ impl Render for Studio {
         };
         window.set_window_title(&title);
 
-        let body: AnyElement = if !self.ws.is_loaded() && self.screen != Screen::Help {
-            empty_state(self, cx).into_any_element()
-        } else {
-            match self.screen {
-                Screen::Editor => div()
-                    .id("main-scroll")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_start()
-                            .gap(px(32.))
-                            .p(px(32.))
-                            .child(keypad::render(self, cx))
-                            .child(editor_card::render(self, cx)),
-                    )
-                    .into_any_element(),
-                Screen::Device => padded(device::render(self, cx)),
-                Screen::Help => padded(help::render(self, cx)),
-            }
-        };
+        let body: AnyElement =
+            if !self.ws.is_loaded() && !matches!(self.screen, Screen::Help | Screen::AutoSwitch) {
+                empty_state(self, cx).into_any_element()
+            } else {
+                match self.screen {
+                    Screen::Editor => div()
+                        .id("main-scroll")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_start()
+                                .gap(px(32.))
+                                .p(px(32.))
+                                .child(keypad::render(self, cx))
+                                .child(editor_card::render(self, cx)),
+                        )
+                        .into_any_element(),
+                    Screen::Device => padded(device::render(self, cx)),
+                    Screen::Help => padded(help::render(self, cx)),
+                    Screen::AutoSwitch => autoswitch::render(self, cx),
+                }
+            };
 
         v_flex()
             .relative()

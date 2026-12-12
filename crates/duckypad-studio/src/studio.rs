@@ -30,6 +30,17 @@ pub enum Pop {
     KdColour,
     /// Undo, redo and revert all, next to Save (DPS-092).
     Undo,
+    /// Auto-switch rule editor menus (DPS-113).
+    RuleApp,
+    RuleProfile,
+    Fallback,
+}
+
+/// The import preview on the Auto-switch screen (DPS-114).
+#[derive(Debug, Clone)]
+pub struct AutoImport {
+    pub path: std::path::PathBuf,
+    pub result: Result<dp_autoswitch::import::Preview, String>,
 }
 
 /// The profile menu's inline modes (ProfileMenu.dc.html).
@@ -71,6 +82,8 @@ pub enum Screen {
     Editor,
     Device,
     Help,
+    /// Auto-switch rules (DPS-113).
+    AutoSwitch,
 }
 
 pub struct Studio {
@@ -131,6 +144,13 @@ pub struct Studio {
     pub snapshot_at: Option<String>,
     /// The read last passed to the auto-switcher (by its time).
     autoswitch_key: Option<String>,
+    /// Auto-switch screen state (DPS-113): selected rule, running apps for
+    /// the app menu, import preview, and the two text fields.
+    pub auto_sel: Option<dp_autoswitch::RuleId>,
+    pub auto_running: Vec<dp_macos::frontmost::FrontApp>,
+    pub auto_import: Option<AutoImport>,
+    pub auto_name_input: Entity<InputState>,
+    pub auto_target_input: Entity<InputState>,
     /// Set while inputs are filled from the workspace, so their change events
     /// are not taken as edits.
     syncing: bool,
@@ -266,6 +286,10 @@ impl Studio {
         let key_color_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Profile colour"));
         let bg_input = cx.new(|cx| InputState::new(window, cx).placeholder("#5416B4"));
+        let auto_name_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Part of the app's name"));
+        let auto_target_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Profile name, exactly"));
         let keydown_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Inverse of background"));
         let help_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search help"));
@@ -281,13 +305,15 @@ impl Studio {
             e.set_highlighter_factory(crate::highlight::factory(), cx)
         });
 
-        let subs = vec![
+        let mut subs = vec![
             cx.subscribe_in(&name_input, window, Self::on_name),
             cx.subscribe_in(&key_color_input, window, Self::on_key_color),
             cx.subscribe_in(&bg_input, window, Self::on_bg),
             cx.subscribe_in(&keydown_input, window, Self::on_keydown),
             cx.subscribe(&help_input, |_, _, _: &InputEvent, cx| cx.notify()),
             cx.subscribe_in(&editor, window, Self::on_script),
+            cx.subscribe_in(&auto_name_input, window, Self::on_auto_name),
+            cx.subscribe_in(&auto_target_input, window, Self::on_auto_target),
         ];
 
         let poll = cx.spawn(async move |this, cx| {
@@ -302,6 +328,12 @@ impl Studio {
             }
         });
 
+        if let Some(auto) = cx
+            .try_global::<crate::autoswitch::AutoSwitchGlobal>()
+            .map(|g| g.0.clone())
+        {
+            subs.push(cx.observe(&auto, |_, _, cx| cx.notify()));
+        }
         let conn = handle.state();
         let mut s = Studio {
             ws: Workspace::new(),
@@ -343,6 +375,11 @@ impl Studio {
             save_step: Arc::new(Mutex::new(None)),
             snapshot_at: None,
             autoswitch_key: None,
+            auto_sel: None,
+            auto_running: Vec::new(),
+            auto_import: None,
+            auto_name_input,
+            auto_target_input,
             syncing: false,
             compile_task: Task::ready(()),
             _poll: poll,
@@ -419,7 +456,10 @@ impl Studio {
     /// Tells the auto-switcher whether a read or save is running and which
     /// profiles the last read found (DPS-112).
     fn feed_autoswitch(&mut self, cx: &mut Context<Self>) {
-        let Some(auto) = cx.try_global::<crate::autoswitch::AutoSwitchGlobal>().map(|g| g.0.clone()) else {
+        let Some(auto) = cx
+            .try_global::<crate::autoswitch::AutoSwitchGlobal>()
+            .map(|g| g.0.clone())
+        else {
             return;
         };
         let busy = self.busy.is_some();
@@ -430,7 +470,11 @@ impl Studio {
                 self.ws
                     .base()
                     .and_then(|c| c.profiles().ok())
-                    .map(|ps| ps.into_iter().map(|p| (p.number, p.name)).collect::<Vec<_>>())
+                    .map(|ps| {
+                        ps.into_iter()
+                            .map(|p| (p.number, p.name))
+                            .collect::<Vec<_>>()
+                    })
                     .unwrap_or_default(),
             )
         } else {

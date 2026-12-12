@@ -73,7 +73,10 @@ impl std::fmt::Debug for AutoSwitch {
 }
 
 fn active_app(app: FrontApp) -> ActiveApp {
-    ActiveApp { bundle_id: app.bundle_id, name: app.name }
+    ActiveApp {
+        bundle_id: app.bundle_id,
+        name: app.name,
+    }
 }
 
 /// `~/Library/Application Support/duckyPad Studio/autoswitch.json`.
@@ -139,13 +142,23 @@ impl AutoSwitch {
     fn tick(&mut self, cx: &mut Context<Self>) {
         let now = Instant::now();
         let mut changed = false;
-        let apps: Vec<ActiveApp> = self.incoming.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
+        let apps: Vec<ActiveApp> = self
+            .incoming
+            .lock()
+            .map(|mut q| std::mem::take(&mut *q))
+            .unwrap_or_default();
         for app in apps {
             self.last_app = Some(app.clone());
             self.policy.on_app(app, now);
             changed = true;
         }
-        let ready = matches!(self.handle.state(), ConnectionState::Ready { read_only: false, .. });
+        let ready = matches!(
+            self.handle.state(),
+            ConnectionState::Ready {
+                read_only: false,
+                ..
+            }
+        );
         if ready && !self.was_ready && !self.app_busy {
             self.set_clock(cx);
         }
@@ -154,7 +167,8 @@ impl AutoSwitch {
         }
         self.was_ready = ready;
         self.policy.set_device_usable(ready && !self.app_busy, now);
-        self.policy.set_active(self.rules.enabled && !self.paused, now);
+        self.policy
+            .set_active(self.rules.enabled && !self.paused, now);
         if !self.sending
             && let Some(Action::Switch { target }) = self.policy.tick(now, &self.rules)
         {
@@ -221,6 +235,14 @@ impl AutoSwitch {
         .detach();
     }
 
+    /// An app came to the front, as the observer reports it (used by tests).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn on_front_app(&mut self, app: ActiveApp) {
+        if let Ok(mut q) = self.incoming.lock() {
+            q.push(app);
+        }
+    }
+
     // ---- Inputs from the main window ----
 
     /// A read, save or restore is running: switching waits (dropped, not queued).
@@ -248,7 +270,12 @@ impl AutoSwitch {
             Mode::Off
         } else if self.paused {
             Mode::Paused
-        } else if !matches!(self.handle.state(), ConnectionState::Ready { .. } | ConnectionState::FileAccess { .. } | ConnectionState::Resetting) {
+        } else if !matches!(
+            self.handle.state(),
+            ConnectionState::Ready { .. }
+                | ConnectionState::FileAccess { .. }
+                | ConnectionState::Resetting
+        ) {
             Mode::NotConnected
         } else {
             Mode::On
@@ -272,7 +299,11 @@ impl AutoSwitch {
     }
 
     fn rule_number(&self, id: RuleId) -> Option<usize> {
-        self.rules.rules.iter().position(|r| r.id == id).map(|i| i + 1)
+        self.rules
+            .rules
+            .iter()
+            .position(|r| r.id == id)
+            .map(|i| i + 1)
     }
 
     /// One line for the top of the screen.
@@ -346,7 +377,12 @@ impl AutoSwitch {
     }
 
     /// Changes one rule with `f` and saves.
-    pub fn edit_rule(&mut self, id: RuleId, cx: &mut Context<Self>, f: impl FnOnce(&mut dp_autoswitch::Rule)) {
+    pub fn edit_rule(
+        &mut self,
+        id: RuleId,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut dp_autoswitch::Rule),
+    ) {
         if let Some(rule) = self.rules.rule_mut(id) {
             f(rule);
             self.not_found.remove(&id);
@@ -356,7 +392,11 @@ impl AutoSwitch {
     }
 
     pub fn move_rule(&mut self, id: RuleId, up: bool, cx: &mut Context<Self>) {
-        let moved = if up { self.rules.move_up(id) } else { self.rules.move_down(id) };
+        let moved = if up {
+            self.rules.move_up(id)
+        } else {
+            self.rules.move_down(id)
+        };
         if moved {
             self.save();
             cx.notify();
@@ -397,7 +437,10 @@ pub fn run_switch(handle: &DeviceHandle, target: &str, profiles: &[(u32, String)
             return Ok(SwitchResult::Busy);
         };
         let current = u32::from(info.current_profile);
-        if profiles.iter().any(|(n, name)| *n == current && *name == target) {
+        if profiles
+            .iter()
+            .any(|(n, name)| *n == current && *name == target)
+        {
             return Ok(SwitchResult::AlreadyOn);
         }
         let Ok(name) = ProfileName::new(target.clone()) else {
@@ -429,21 +472,37 @@ mod tests {
             ("/profile_Numpad/config.txt", b"z1 b\n"),
             ("/profile_Browser/config.txt", b"z1 c\n"),
         ]);
-        let handle = DeviceHandle::spawn(Box::new(FakeConnector::new(pad.clone())), DeviceTiming::fast());
+        let handle = DeviceHandle::spawn(
+            Box::new(FakeConnector::new(pad.clone())),
+            DeviceTiming::fast(),
+        );
         (pad, handle)
     }
 
     fn names() -> Vec<(u32, String)> {
-        vec![(1, "MacOS".into()), (2, "Numpad".into()), (3, "Browser".into())]
+        vec![
+            (1, "MacOS".into()),
+            (2, "Numpad".into()),
+            (3, "Browser".into()),
+        ]
     }
 
     #[test]
     fn switch_runs_against_the_device() {
         let (pad, handle) = device();
-        assert_eq!(run_switch(&handle, "Numpad", &names()), SwitchResult::Switched);
+        assert_eq!(
+            run_switch(&handle, "Numpad", &names()),
+            SwitchResult::Switched
+        );
         assert_eq!(pad.state().current_profile, 2);
-        assert_eq!(run_switch(&handle, "Numpad", &names()), SwitchResult::AlreadyOn);
-        assert_eq!(run_switch(&handle, "Numpd", &names()), SwitchResult::NotFound);
+        assert_eq!(
+            run_switch(&handle, "Numpad", &names()),
+            SwitchResult::AlreadyOn
+        );
+        assert_eq!(
+            run_switch(&handle, "Numpd", &names()),
+            SwitchResult::NotFound
+        );
         pad.state().busy_for = 1;
         assert_eq!(run_switch(&handle, "Browser", &names()), SwitchResult::Busy);
         assert_eq!(pad.state().current_profile, 2);
