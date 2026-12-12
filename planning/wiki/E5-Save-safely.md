@@ -40,12 +40,12 @@ flowchart LR
 
 | Story | Title | Status |
 | --- | --- | --- |
-| DPS-060 | Dump the card with MD5 skip | Draft |
-| DPS-061 | Fetch the root files the dump skips | Draft |
-| DPS-062 | Timestamped backup store | Draft |
-| DPS-063 | Diff a draft card into a file plan | Draft |
-| DPS-064 | Journal and apply the plan | Draft |
-| DPS-065 | Reset, re-dump and verify | Draft |
-| DPS-066 | Resume or restore after an interrupted save | Draft |
+| DPS-060 | Dump the card with MD5 skip | Ready |
+| DPS-061 | Fetch the root files the dump skips | Ready |
+| DPS-062 | Timestamped backup store | Ready |
+| DPS-063 | Diff a draft card into a file plan | Ready |
+| DPS-064 | Journal and apply the plan | Ready |
+| DPS-065 | Reset, re-dump and verify | Ready |
+| DPS-066 | Resume or restore after an interrupted save | Ready |
 
 Issue numbers are added when the issues are created (`planning/publish.sh`).

@@ -21,6 +21,8 @@ done
 rm -rf "$DEST/duckyPad" "$DEST/DuckStack" "$DEST/DPDS-Standard-Library" "$DEST/autoswitcher"
 mkdir -p "$DEST/duckyPad" "$DEST/DuckStack" "$DEST/autoswitcher"
 cp -R "$WORK/duckyPad/sample_profiles" "$DEST/duckyPad/"
+mkdir -p "$DEST/duckyPad/firmware-evo"
+cp "$WORK/duckyPad/firmware/evo/Src/ds_vm.c" "$WORK/duckyPad/firmware/evo/Inc/ds_vm.h" "$DEST/duckyPad/firmware-evo/"
 cp "$WORK/duckyPad/LICENSE" "$DEST/duckyPad/" 2>/dev/null || true
 cp -R "$WORK/DuckStack/ds_compiler" "$DEST/DuckStack/"
 cp "$WORK/DuckStack/LICENSE" "$DEST/DuckStack/" 2>/dev/null || true

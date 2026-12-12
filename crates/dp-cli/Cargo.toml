@@ -19,6 +19,7 @@ dp-proto.workspace = true
 dp-device = { workspace = true, default-features = false }
 dp-model.workspace = true
 dp-sync.workspace = true
+dp-script.workspace = true
 clap.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

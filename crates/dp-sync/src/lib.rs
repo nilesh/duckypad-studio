@@ -11,12 +11,14 @@
 //! 7. Reset, reconnect by serial, dump again and verify.
 
 mod backup;
+mod compile;
 mod dump;
 mod error;
 mod plan;
 mod save;
 
 pub use backup::{Backup, BackupStore, Journal, JournalStatus, Manifest};
+pub use compile::{CompileProblem, compile_card};
 pub use dump::{DumpProgress, dump_card};
 pub use error::SyncError;
 pub use plan::{Op, Plan, plan, verify};

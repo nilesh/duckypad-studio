@@ -101,7 +101,21 @@ def render(s, epic):
     return "\n".join(out)
 
 
+def merge_ready(stories):
+    """Apply planning/ready_details.py: Draft stories filled to Ready."""
+    spec2 = importlib.util.spec_from_file_location("ready_details", ROOT / "ready_details.py")
+    rd = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(rd)
+    for s in stories:
+        extra = rd.READY.get(s["id"])
+        if extra:
+            s.update(extra)
+            s["status"] = "Ready"
+            s.setdefault("ac", s.get("ac_outline", []))
+
+
 def main():
+    merge_ready(data.STORIES)
     out_dir = ROOT / "issues"
     out_dir.mkdir(exist_ok=True)
     epics = {e["id"]: e for e in data.EPICS}
