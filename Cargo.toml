@@ -1,0 +1,47 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+repository = "https://github.com/nilesh/duckypad-studio"
+authors = ["Nilesh Chaudhari"]
+
+[workspace.dependencies]
+# Internal crates
+dp-proto = { path = "crates/dp-proto", default-features = false }
+dp-device = { path = "crates/dp-device" }
+dp-model = { path = "crates/dp-model" }
+dp-script = { path = "crates/dp-script" }
+dp-sync = { path = "crates/dp-sync" }
+
+# External crates: exact versions only (see CLAUDE.md)
+thiserror = "=2.0.21"
+md-5 = "=0.11.0"
+hidapi = { version = "=2.6.7", default-features = false }
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
+clap = { version = "=4.6.10", features = ["derive"] }
+chrono = { version = "=0.4.46", default-features = false, features = ["clock", "std"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+hex = "=0.4.3"
+tempfile = "=3.27.0"
+proptest = "=1.12.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

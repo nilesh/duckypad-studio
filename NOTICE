@@ -1,0 +1,14 @@
+duckyPad Studio
+Copyright (c) 2026 Nilesh Chaudhari. MIT licence (see LICENSE).
+
+This project ports logic from, and vendors files of, the following MIT-licensed
+projects by dekuNukem and the duckyPad contributors:
+
+- duckyPad (firmware source, sample profiles): https://github.com/dekuNukem/duckyPad
+- duckyPad Configurator: https://github.com/duckyPad/duckyPad-Configurator
+- duckyPad Profile Autoswitcher: https://github.com/duckyPad/duckyPad-Profile-Autoswitcher
+- DuckStack (bytecode VM and reference compiler): https://github.com/duckyPad/DuckStack
+- DPDS Standard Library: https://github.com/duckyPad/DPDS-Standard-Library
+
+Their licence texts are kept in vendor/upstream/*/LICENSE.
+duckyPad Studio is not affiliated with or endorsed by dekuNukem.

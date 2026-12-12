@@ -1,0 +1,53 @@
+# Decisions
+
+Accepted decisions for duckyPad Studio. The design document's proposed decisions (D1 to D20) stay in the wiki until Nilesh accepts them; accepted ones are copied here. Each entry says what was decided, why, and the evidence.
+
+| ID | Date | Decision | Status |
+| --- | --- | --- | --- |
+| DEC-001 | 2026-12-12 | Open the command interface non-exclusively; no privileged helper | Accepted (spike evidence) |
+| DEC-002 | 2026-12-12 | Enforce duckyPad (2020) VM limits, not the shared compiler's | Accepted (firmware source) |
+| DEC-003 | 2026-12-12 | No landscape option for the 2020 model | Proposed, needs Nilesh |
+| DEC-004 | 2026-12-12 | Keep Pro-only `config.txt` lines verbatim, never edit them | Accepted (firmware source) |
+| DEC-005 | 2026-12-12 | Line-preserving `config.txt` model | Accepted |
+| DEC-006 | 2026-12-12 | Fetch `user_header.txt` during a dump | Accepted (configurator bug) |
+| DEC-007 | 2026-12-12 | Stack epic branches while GitHub write access is blocked | Accepted, temporary |
+
+## DEC-001: Non-exclusive HID open, no privileged helper
+
+hidapi opens macOS devices exclusively (seize) by default. The official tools therefore run as root. Spike DPS-004 on Nilesh's MacBook Pro (macOS 15.8, Apple Silicon, firmware 3.0.4, serial 16604A78), 12 Dec 2026:
+
+- Non-exclusive open without sudo: query-info succeeded 7 times out of 8. The first run of a new binary failed on write with `IOHIDDeviceSetReport ... (0xE00002E2) not permitted`; every later run succeeded.
+- Exclusive open without sudo: `hid_open_path ... (0xE00002C1) privilege violation`.
+- Input Monitoring and Accessibility were already granted to the responsible process (Claude helper) during the test.
+
+Decision: build hidapi with `macos-shared-device`, call `set_open_exclusive(false)`, run unprivileged. `dp-device` treats `not permitted` as a permission problem: show guidance, then retry. Still to confirm in DPS-007: the same behaviour from the signed `.app` bundle, and whether the first-run refusal repeats there.
+
+## DEC-002: duckyPad (2020) VM limits
+
+The reference compiler targets both models. Its `MAX_BIN_SIZE` is 60,911 bytes and it allows 256 user variables (`0xF000` to `0xF3FF`). Firmware 3.0.4 for the 2020 model (`firmware/evo/Inc/ds_vm.h`) fetches code only from `0x0000` to `0xDFFF` and maps user variables only from `0xF000` to `0xF0FF`.
+
+Decision: the app rejects compiled scripts over 57,344 bytes and scripts using more than 64 user variables, with a message that names the 2020 limit. The compiler itself stays byte-identical to the reference.
+
+## DEC-003: No landscape option for the 2020 model
+
+Firmware 3.0.4 has no `IS_LANDSCAPE` handling (`parse_profile_config_line` reads only `z`, `BG_COLOR`, `SWCOLOR_`, `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS`). Landscape is a duckyPad Pro feature that the official configurator shares.
+
+Proposal: remove the orientation setting from the profile settings panel and the landscape view from the design. Keep an existing `IS_LANDSCAPE 1` line verbatim. Needs Nilesh's decision because the design shows it.
+
+## DEC-004: Pro-only config lines
+
+`x<N>` (second name line), `IS_LANDSCAPE`, `UPPER_HS` and `LOWER_HS` are ignored by the 2020 firmware. They are kept in place and never edited. The app shows a note when a profile has them. Closes open question 7 in the project context file.
+
+## DEC-005: Line-preserving config model
+
+`ProfileConfig` keeps every line as written and edits only the lines it changes. New lines go where the official configurator writes them. Result: an unedited card writes back byte-identical (fixture test over all 7 sample profiles), and edits cannot drop lines the app does not understand.
+
+## DEC-006: Fetch user_header.txt
+
+The official dump appends `('', 'profile_info.txt', 'user_header.txt')` as one tuple and reads only the first two fields, so `user_header.txt` is never fetched (`dp20_dumpsd.py`). We fetch it and treat "file not found" as absent.
+
+## DEC-007: Stacked epic branches
+
+GitHub writes from this environment are refused until the Claude GitHub App is installed. Until then each epic branch is cut from the previous epic branch (E0, then E1, then E3, and so on) and delivered to Nilesh's Mac as a git bundle. When access works, the branches are pushed and the PRs are opened in order against `dev`.
+
+E0 alone has no crate, and an empty Cargo workspace does not build, so E0 has no PR of its own: the first PR is `epic/E1-dp-proto` (E0 and E1 commits, closing DPS-001 to DPS-015). Later epics get one PR each.
