@@ -5,8 +5,8 @@
 
 extern crate gpui_kit as gpui;
 
-#[allow(dead_code)] // tokens used by the mockup layout, in progress
 mod design;
+mod highlight;
 mod panels;
 mod status;
 mod studio;
@@ -30,15 +30,19 @@ fn main() {
             gpui_kit::init(cx);
             design::install_fonts(cx);
             cx.activate(true);
-            let bounds = Bounds::centered(None, size(px(1280.), px(860.)), cx);
+            let bounds = Bounds::centered(None, size(px(1280.), px(900.)), cx);
+            // The title bar is drawn by the app (TitleBar.dc.html); the
+            // traffic lights sit in its 53 px row.
             let options = WindowOptions {
                 titlebar: Some(TitlebarOptions {
                     title: Some("duckyPad Studio".into()),
-                    ..Default::default()
+                    appears_transparent: true,
+                    traffic_light_position: Some(point(px(16.), px(20.))),
                 }),
+                app_owns_titlebar_drag: true,
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(980.), px(680.))),
-                ..Default::default()
+                window_min_size: Some(size(px(1040.), px(760.))),
+                ..gpui_kit::component::TitleBar::window_options()
             };
             gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| Studio::new(window, cx))

@@ -12,7 +12,6 @@ pub const INK: u32 = 0x1D1D1F;
 pub const INK_2: u32 = 0x45454C;
 pub const MUTED: u32 = 0x55555C;
 pub const MUTED_2: u32 = 0x6B6B72;
-pub const LINE_NO: u32 = 0x8A8A92;
 pub const BORDER: u32 = 0xCFCFD6;
 pub const BORDER_SOFT: u32 = 0xE0E0E5;
 pub const POPOVER_BORDER: u32 = 0xD8D8DE;
@@ -148,4 +147,11 @@ pub fn app_icon() -> std::sync::Arc<Image> {
         ImageFormat::Png,
         include_bytes!("../../../assets/icon/AppIcon.iconset/icon_32x32@2x.png").to_vec(),
     ))
+}
+
+/// A Lucide icon from the bundled set by file name (for icons the component
+/// library's `IconName` does not list).
+pub fn lucide(name: &str) -> gpui_kit::component::Icon {
+    gpui_kit::component::Icon::new(gpui_kit::component::IconName::Check)
+        .path(SharedString::from(format!("icons/{name}.svg")))
 }

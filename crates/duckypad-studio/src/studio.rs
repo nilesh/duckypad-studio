@@ -19,6 +19,47 @@ use gpui_kit::*;
 
 use crate::status::{Status, status};
 
+/// Popovers from the mockup (ProfileMenu, ProfileSettings, DevicePanel).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pop {
+    Profiles,
+    Settings,
+    Device,
+}
+
+/// The profile menu's inline modes (ProfileMenu.dc.html).
+#[derive(Clone)]
+pub enum MenuMode {
+    List,
+    Rename(Entity<InputState>),
+    Delete,
+}
+
+/// What the system colour panel is choosing (DPS-101).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorTarget {
+    Key(KeyId),
+    Background,
+    Keydown,
+}
+
+/// The save sheet (Save.dc.html): review, then progress.
+#[derive(Clone)]
+pub struct SaveSheet {
+    pub prepared: PreparedSave,
+    /// `None` while reviewing; the current step while saving.
+    pub step: Option<usize>,
+}
+
+/// Steps shown while saving, in order.
+pub const SAVE_STEPS: [&str; 5] = [
+    "Read the card again and take a backup",
+    "Write the changed files",
+    "Reset the duckyPad and wait 5 seconds",
+    "Reconnect and match the serial",
+    "Read the card again and compare",
+];
+
 /// Which screen fills the main area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -50,6 +91,16 @@ pub struct Studio {
     pub keydown_input: Entity<InputState>,
     pub help_input: Entity<InputState>,
     pub editor: Entity<EditorState>,
+    pub popover: Option<Pop>,
+    /// When a popover was last closed by a click outside it, so the click
+    /// on its own toggle does not reopen it.
+    popover_closed: Option<(Pop, std::time::Instant)>,
+    pub menu_mode: MenuMode,
+    pub color_target: Option<ColorTarget>,
+    pub sheet: Option<SaveSheet>,
+    save_step: Arc<Mutex<Option<usize>>>,
+    /// When the card as read was taken (local time, for the device panel).
+    pub snapshot_at: Option<String>,
     /// Set while inputs are filled from the workspace, so their change events
     /// are not taken as edits.
     syncing: bool,
@@ -110,12 +161,42 @@ fn describe_save(p: &SaveProgress) -> String {
     }
 }
 
-pub fn describe_op(op: &Op) -> (String, &'static str) {
+/// Which of [`SAVE_STEPS`] a progress event belongs to.
+fn save_step_of(p: &SaveProgress) -> usize {
+    match p {
+        SaveProgress::Dumping(_) | SaveProgress::BackedUp { .. } | SaveProgress::Planned { .. } => {
+            0
+        }
+        SaveProgress::Applying { .. } => 1,
+        SaveProgress::Resetting => 2,
+        SaveProgress::Verifying => 4,
+    }
+}
+
+/// Why a file is in the plan, for the save sheet's Why column.
+pub fn why_op(op: &Op) -> String {
+    let path = op.path();
+    let file = path.rsplit('/').next().unwrap_or(path);
     match op {
-        Op::Write { .. } => (op.path().to_string(), "write"),
-        Op::Delete { .. } => (op.path().to_string(), "delete"),
-        Op::MkDir { .. } => (op.path().to_string(), "new folder"),
-        Op::RmDir { .. } => (op.path().to_string(), "delete folder"),
+        Op::MkDir { .. } => "New profile".into(),
+        Op::RmDir { .. } => "Profile deleted".into(),
+        Op::Delete { .. } if file == "state_dpp.sps" => "Clears profile state (automatic)".into(),
+        Op::Delete { .. } => "Removed".into(),
+        Op::Write { .. } => {
+            if path == "/profile_info.txt" {
+                "Profile list".into()
+            } else if file == "config.txt" {
+                "Key names, colours or options".into()
+            } else if file.ends_with(".dsb") {
+                "Recompiled bytecode".into()
+            } else if file.ends_with(".txt") && path.starts_with("/profile_") {
+                "Script edited".into()
+            } else if path.starts_with("/keymaps/") {
+                "Keyboard layout".into()
+            } else {
+                "Changed".into()
+            }
+        }
     }
 }
 
@@ -154,9 +235,14 @@ impl Studio {
         let help_input = cx.new(|cx| InputState::new(window, cx).placeholder("Search help"));
         let editor = cx.new(|cx| {
             EditorState::new(window, cx)
+                .language("duckyscript")
                 .line_number(true)
                 .soft_wrap(false)
-                .placeholder("No script. Type duckyScript here, for example STRING hello")
+                .placeholder("No script yet. Type one to give this key an action.")
+        });
+
+        editor.update(cx, |e, cx| {
+            e.set_highlighter_factory(crate::highlight::factory(), cx)
         });
 
         let subs = vec![
@@ -199,6 +285,13 @@ impl Studio {
             keydown_input,
             help_input,
             editor,
+            popover: None,
+            popover_closed: None,
+            menu_mode: MenuMode::List,
+            color_target: None,
+            sheet: None,
+            save_step: Arc::new(Mutex::new(None)),
+            snapshot_at: None,
             syncing: false,
             compile_task: Task::ready(()),
             _poll: poll,
@@ -237,8 +330,123 @@ impl Studio {
             self.busy = Some(p);
             changed = true;
         }
+        if let Some(sheet) = &mut self.sheet
+            && let Some(step) = *lock(&self.save_step)
+            && sheet.step != Some(step)
+        {
+            sheet.step = Some(step);
+            changed = true;
+        }
+        if let Some(target) = self.color_target {
+            match dp_macos::color_panel::picked() {
+                Some((r, g, b)) => changed |= self.apply_color(target, Rgb(r, g, b)),
+                None => self.color_target = None,
+            }
+        }
         if changed {
             cx.notify();
+        }
+    }
+
+    /// Applies a colour from a swatch or the colour panel. Returns true if
+    /// it changed anything.
+    pub fn apply_color(&mut self, target: ColorTarget, color: Rgb) -> bool {
+        let cfg = self.ws.config().ok();
+        let current = match target {
+            ColorTarget::Key(k) => cfg.as_ref().and_then(|c| c.key_color(k)),
+            ColorTarget::Background => cfg.as_ref().and_then(|c| c.bg_color()),
+            ColorTarget::Keydown => cfg.as_ref().and_then(|c| c.keydown_color()),
+        };
+        if current == Some(color) {
+            return false;
+        }
+        let r = match target {
+            ColorTarget::Key(k) => self.ws.set_key_color(k, Some(color)),
+            ColorTarget::Background => self.ws.set_bg_color(color),
+            ColorTarget::Keydown => self.ws.set_keydown_color(Some(color)),
+        };
+        r.is_ok()
+    }
+
+    /// Other…: opens the system colour panel for `target` (DPS-101).
+    pub fn pick_color(&mut self, target: ColorTarget, initial: Rgb, cx: &mut Context<Self>) {
+        if dp_macos::color_panel::open((initial.0, initial.1, initial.2)) {
+            self.color_target = Some(target);
+        }
+        cx.notify();
+    }
+
+    // ---- popovers ----
+
+    pub fn toggle_popover(&mut self, pop: Pop, cx: &mut Context<Self>) {
+        let just_closed = self
+            .popover_closed
+            .is_some_and(|(p, t)| p == pop && t.elapsed() < Duration::from_millis(300));
+        self.popover = if self.popover == Some(pop) || just_closed {
+            None
+        } else {
+            Some(pop)
+        };
+        self.menu_mode = MenuMode::List;
+        cx.notify();
+    }
+
+    pub fn close_popover(&mut self, cx: &mut Context<Self>) {
+        if let Some(p) = self.popover.take() {
+            self.popover_closed = Some((p, std::time::Instant::now()));
+            self.menu_mode = MenuMode::List;
+            cx.notify();
+        }
+    }
+
+    /// Number of changed files against the card as read (the Save button).
+    pub fn change_count(&self) -> usize {
+        match (self.ws.base(), self.ws.card()) {
+            (Some(b), Some(c)) => dp_workspace::compare(b, c).len(),
+            _ => 0,
+        }
+    }
+
+    /// The profile number the device shows now, if connected.
+    pub fn device_profile(&self) -> Option<u32> {
+        match &self.conn {
+            ConnectionState::Ready { info, .. } | ConnectionState::FileAccess { info } => {
+                Some(u32::from(info.current_profile))
+            }
+            _ => None,
+        }
+    }
+
+    /// Show on the duckyPad: switches the device to a profile (no file access).
+    pub fn show_on_device(&mut self, number: u32, cx: &mut Context<Self>) {
+        let Ok(n) = u8::try_from(number) else {
+            return;
+        };
+        let handle = self.handle.clone();
+        cx.background_spawn(async move {
+            let _ = handle.run(move |s| {
+                s.goto_profile_number(n)?;
+                s.refresh_info().map(|_| ())
+            });
+        })
+        .detach();
+    }
+
+    /// The − and + buttons and the header arrows: previous or next profile.
+    pub fn step_profile(&mut self, by: i32, window: &mut Window, cx: &mut Context<Self>) {
+        let names: Vec<String> = self.ws.profiles().into_iter().map(|p| p.name).collect();
+        if names.is_empty() {
+            return;
+        }
+        let cur = self
+            .ws
+            .selected_profile()
+            .and_then(|p| names.iter().position(|n| n == p))
+            .unwrap_or(0);
+        let len = i32::try_from(names.len()).unwrap_or(1);
+        let next = (i32::try_from(cur).unwrap_or(0) + by).rem_euclid(len);
+        if let Some(name) = names.get(usize::try_from(next).unwrap_or(0)).cloned() {
+            self.select_profile(&name, window, cx);
         }
     }
 
@@ -574,6 +782,8 @@ impl Studio {
                     Ok((loaded, unfinished)) => {
                         s.ws.install(loaded);
                         s.unfinished = unfinished;
+                        s.snapshot_at =
+                            Some(chrono::Local::now().format("%-d %b %Y, %H:%M").to_string());
                         s.screen = Screen::Editor;
                         s.sync_inputs(window, cx);
                     }
@@ -683,7 +893,14 @@ impl Studio {
                     cx,
                 );
             }
-            Ok(p) => crate::panels::save::open_review(self, p, window, cx),
+            Ok(p) => {
+                self.popover = None;
+                self.sheet = Some(SaveSheet {
+                    prepared: p,
+                    step: None,
+                });
+                cx.notify();
+            }
         }
     }
 
@@ -696,10 +913,15 @@ impl Studio {
         cx: &mut Context<Self>,
     ) {
         self.busy = Some("Saving. The duckyPad's keys pause until it restarts.".into());
+        *lock(&self.save_step) = Some(0);
+        if let Some(sheet) = &mut self.sheet {
+            sheet.step = Some(0);
+        }
         cx.notify();
         let handle = self.handle.clone();
         let store = self.store.clone();
         let progress = self.progress.clone();
+        let step = self.save_step.clone();
         // Taken now: after a failure the device may be gone.
         let serial = self.device_serial();
         cx.spawn_in(window, async move |this, cx| {
@@ -712,8 +934,12 @@ impl Studio {
                         &store,
                         &prepared.target,
                         &mut |fresh| *fresh == reviewed,
-                        &mut |p| *lock(&p2) = Some(describe_save(&p)),
+                        &mut |p| {
+                            *lock(&step) = Some(save_step_of(&p));
+                            *lock(&p2) = Some(describe_save(&p));
+                        },
                     );
+                    *lock(&step) = Some(4);
                     let unfinished = |store: &BackupStore| {
                         serial
                             .as_deref()
@@ -747,6 +973,11 @@ impl Studio {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.sheet = None;
+        *lock(&self.save_step) = None;
+        if result.is_ok() {
+            self.snapshot_at = Some(chrono::Local::now().format("%-d %b %Y, %H:%M").to_string());
+        }
         match result {
             Ok((SaveOutcome::Saved { ops, backup }, r)) => {
                 self.ws.after_save(r.card.clone(), source_of(&r));

@@ -1732,6 +1732,7 @@ dependencies = [
 name = "duckypad-studio"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "dp-device",
  "dp-macos",
  "dp-model",

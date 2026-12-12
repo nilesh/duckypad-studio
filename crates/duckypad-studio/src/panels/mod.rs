@@ -1,43 +1,29 @@
-//! Rendering. Each submodule draws one part of the window from `Studio`
-//! state and calls `Studio` or `Workspace` methods on events.
+//! Rendering, laid out as the design canvas's Main window: title bar, then
+//! the keypad section and the key editor card side by side on #F6F6F8.
 
 pub mod backups;
 pub mod device;
+pub mod editor_card;
 pub mod help;
-pub mod key_panel;
-pub mod pad;
-pub mod profiles;
-pub mod save;
-pub mod toolbar;
+pub mod keypad;
+pub mod popovers;
+pub mod sheet;
+pub mod titlebar;
 
-use dp_model::Rgb;
-use gpui_kit::component::ActiveTheme as _;
+use dp_model::KeyId;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
+use crate::design::*;
 use crate::studio::{Screen, Studio};
 
-/// GPUI colour for a card colour.
-pub fn rgb_of(c: Rgb) -> Rgba {
-    rgb((u32::from(c.0) << 16) | (u32::from(c.1) << 8) | u32::from(c.2))
-}
-
-/// Black or white text, whichever reads better on `c`.
-pub fn text_on(c: Rgb) -> Rgba {
-    let lum = 0.299 * f32::from(c.0) + 0.587 * f32::from(c.1) + 0.114 * f32::from(c.2);
-    if lum > 150.0 {
-        rgb(0x111111)
-    } else {
-        rgb(0xFFFFFF)
-    }
-}
-
-pub fn section_title(text: impl Into<SharedString>, cx: &App) -> Div {
+pub fn section_title(text: impl Into<SharedString>, _cx: &App) -> Div {
     div()
-        .text_xs()
+        .text_size(px(12.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(cx.theme().muted_foreground)
+        .text_color(c(MUTED))
         .child(text.into())
 }
 
@@ -54,27 +40,48 @@ impl Render for Studio {
             empty_state(self, cx).into_any_element()
         } else {
             match self.screen {
-                Screen::Editor => h_flex()
+                Screen::Editor => div()
+                    .id("main-scroll")
                     .size_full()
-                    .items_start()
-                    .child(profiles::render(self, cx))
-                    .child(pad::render(self, cx))
-                    .child(key_panel::render(self, cx))
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_start()
+                            .gap(px(32.))
+                            .p(px(32.))
+                            .child(keypad::render(self, cx))
+                            .child(editor_card::render(self, cx)),
+                    )
                     .into_any_element(),
-                Screen::Backups => backups::render(self, cx).into_any_element(),
-                Screen::Device => device::render(self, cx).into_any_element(),
-                Screen::Help => help::render(self, cx).into_any_element(),
+                Screen::Backups => padded(backups::render(self, cx)),
+                Screen::Device => padded(device::render(self, cx)),
+                Screen::Help => padded(help::render(self, cx)),
             }
         };
 
         v_flex()
             .size_full()
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
-            .child(toolbar::render(self, cx))
-            .children(toolbar::banners(self, cx))
-            .child(div().flex_1().min_h_0().overflow_hidden().child(body))
+            .bg(c(WINDOW_BG))
+            .text_color(c(INK))
+            .font_family(SANS)
+            .child(titlebar::render(self, cx))
+            .children(titlebar::banners(self, cx))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .child(body)
+                    .children(sheet::render(self, cx)),
+            )
     }
+}
+
+fn padded(el: impl IntoElement) -> AnyElement {
+    div().size_full().p(px(16.)).child(el).into_any_element()
 }
 
 fn empty_state(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
@@ -83,26 +90,27 @@ fn empty_state(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
         .size_full()
         .items_center()
         .justify_center()
-        .gap_3()
+        .gap(px(12.))
+        .child(img(app_icon()).size(px(72.)))
         .child(
             div()
-                .text_xl()
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(20.))
+                .font_weight(FontWeight::BOLD)
                 .child("No card loaded"),
         )
         .child(
             div()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
+                .text_size(px(13.))
+                .text_color(c(MUTED))
                 .child(if st.can_use {
-                    "Read your duckyPad to see and edit its profiles."
+                    "Read your duckyPad to see and edit its profiles. Its keys pause while it is read."
                 } else {
                     "Plug in your duckyPad, or open a copy of its SD card."
                 }),
         )
         .child(
             h_flex()
-                .gap_2()
+                .gap(px(8.))
                 .child(
                     Button::new("empty-read")
                         .primary()
@@ -117,4 +125,26 @@ fn empty_state(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                         .on_click(cx.listener(|s, _, window, cx| s.open_folder(window, cx))),
                 ),
         )
+}
+
+pub fn confirm_clear(key: KeyId, window: &mut Window, cx: &mut Context<Studio>) {
+    let this = cx.entity().downgrade();
+    window.open_alert_dialog(cx, move |alert, _, _| {
+        let this = this.clone();
+        alert
+            .confirm()
+            .title(format!("Clear key {}?", key.get()))
+            .description("Removes its scripts, name, colour and options from the edits. Nothing changes on the duckyPad until you save.")
+            .ok_text("Clear")
+            .on_ok(move |_, window, cx| {
+                this.update(cx, |s, cx| {
+                    if let Err(e) = s.ws.clear_key(key) {
+                        window.push_notification(Notification::error(e.to_string()), cx);
+                    }
+                    s.sync_inputs(window, cx);
+                })
+                .ok();
+                true
+            })
+    });
 }
