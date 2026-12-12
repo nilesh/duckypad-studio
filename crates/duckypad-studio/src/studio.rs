@@ -78,6 +78,11 @@ pub struct Studio {
     /// What a running read or save is doing; `None` when idle.
     pub busy: Option<String>,
     progress: Arc<Mutex<Option<String>>>,
+    /// Serial of the duckyPad last read on its own (DPS-081): once per
+    /// connection, so a failed read is not retried until it reconnects.
+    auto_read_for: Option<String>,
+    /// Why the last read failed, shown under the Read button.
+    pub read_error: Option<String>,
     /// How far a read has got, 0 to 1, when known.
     pub busy_fraction: Option<f32>,
     fraction: Arc<Mutex<Option<f32>>>,
@@ -291,6 +296,8 @@ impl Studio {
             progress: Arc::new(Mutex::new(None)),
             busy_fraction: None,
             fraction: Arc::new(Mutex::new(None)),
+            auto_read_for: None,
+            read_error: None,
             screen: Screen::Editor,
             tab: ScriptKind::Press,
             unfinished: None,
@@ -357,6 +364,7 @@ impl Studio {
         let state = self.handle.state();
         let mut changed = state != self.conn;
         self.conn = state;
+        self.maybe_auto_read(cx);
         if self.busy.is_some()
             && let Some(p) = lock(&self.progress).take()
         {
@@ -384,6 +392,37 @@ impl Studio {
         }
         if changed {
             cx.notify();
+        }
+    }
+
+    /// Reads a newly connected duckyPad when no card is loaded: at start,
+    /// and when it is plugged in later. A failed read waits for the Read
+    /// button or a reconnect.
+    fn maybe_auto_read(&mut self, cx: &mut Context<Self>) {
+        match &self.conn {
+            ConnectionState::Disconnected | ConnectionState::Error(_) => {
+                self.auto_read_for = None;
+            }
+            ConnectionState::Ready { info, .. } => {
+                let serial = info.serial();
+                if self.ws.is_loaded()
+                    || self.busy.is_some()
+                    || self.sheet.is_some()
+                    || !self.status().can_use
+                    || self.auto_read_for.as_deref() == Some(serial.as_str())
+                {
+                    return;
+                }
+                self.auto_read_for = Some(serial);
+                let main = self.main_window;
+                let this = cx.entity();
+                cx.defer(move |cx| {
+                    let _ = main.update(cx, |_, window, cx| {
+                        this.update(cx, |s, cx| s.start_read(window, cx));
+                    });
+                });
+            }
+            ConnectionState::FileAccess { .. } | ConnectionState::Resetting => {}
         }
     }
 
@@ -883,6 +922,7 @@ impl Studio {
 
     fn start_read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = Some("Reading the duckyPad. Its keys pause until it restarts.".into());
+        self.read_error = None;
         self.busy_fraction = None;
         *lock(&self.fraction) = None;
         cx.notify();
@@ -917,7 +957,15 @@ impl Studio {
                         s.sync_inputs(window, cx);
                     }
                     Err(e) => {
-                        Self::notify_error(window, cx, format!("Could not read the duckyPad: {e}"))
+                        if s.ws.is_loaded() {
+                            Self::notify_error(
+                                window,
+                                cx,
+                                format!("Could not read the duckyPad: {e}"),
+                            );
+                        } else {
+                            s.read_error = Some(e.to_string());
+                        }
                     }
                 }
                 cx.notify();

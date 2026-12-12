@@ -201,6 +201,30 @@ fn empty_state(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                 ),
         )
         .children(busy_status(s).map(|el| el.mt(px(12.))))
+        .when_some(
+            s.read_error.clone().filter(|_| s.busy.is_none()),
+            |el, e| {
+                el.child(
+                    v_flex()
+                        .mt(px(12.))
+                        .w(px(460.))
+                        .p(px(12.))
+                        .gap(px(4.))
+                        .rounded(px(10.))
+                        .bg(c(RED_TINT))
+                        .text_size(px(13.))
+                        .text_color(c(INK))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("The duckyPad could not be read"),
+                        )
+                        .child(div().text_color(c(MUTED)).child(format!(
+                            "{e}. Check the cable, leave the duckyPad's settings menu if it is open, then choose Read from duckyPad."
+                        ))),
+                )
+            },
+        )
 }
 
 pub fn confirm_clear(key: KeyId, window: &mut Window, cx: &mut Context<Studio>) {

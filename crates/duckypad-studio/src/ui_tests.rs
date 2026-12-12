@@ -60,10 +60,9 @@ fn settle(cx: &mut VisualTestContext) {
     }
 }
 
+/// Waits for the read the app starts on its own when the duckyPad connects.
 fn read(rig: &Rig, cx: &mut VisualTestContext) {
     settle(cx);
-    rig.studio
-        .update_in(cx, |s, window, cx| s.read_device(window, cx));
     for _ in 0..200 {
         settle(cx);
         if rig
@@ -74,6 +73,17 @@ fn read(rig: &Rig, cx: &mut VisualTestContext) {
         }
     }
     panic!("the card was not read");
+}
+
+#[gpui_kit::test]
+fn reads_on_its_own_once_per_connection(cx: &mut TestAppContext) {
+    let (rig, cx) = open(cx);
+    read(&rig, cx);
+    settle(cx);
+    rig.studio.update(cx, |s, _| s.refresh_backups());
+    rig.studio.read_with(cx, |s, _| {
+        assert_eq!(s.backups.len(), 1, "one automatic read")
+    });
 }
 
 #[gpui_kit::test]
