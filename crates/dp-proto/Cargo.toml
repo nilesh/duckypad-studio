@@ -1,0 +1,26 @@
+[package]
+name = "dp-proto"
+description = "duckyPad (2020) HID command protocol: packet codec, typed commands, transports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["hid", "fake"]
+# Real USB HID transport through hidapi.
+hid = ["dep:hidapi"]
+# In-memory duckyPad that follows firmware 3.0.4 behaviour, for tests.
+fake = ["dep:md-5"]
+
+[dependencies]
+thiserror.workspace = true
+tracing.workspace = true
+hidapi = { workspace = true, optional = true, features = ["linux-static-hidraw", "macos-shared-device"] }
+md-5 = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
