@@ -36,6 +36,7 @@ Design document: https://github.com/nilesh/duckypad-studio/wiki
 - Stable Rust, `cargo fmt`, `cargo clippy --all-targets -- -D warnings`. Typed errors in libraries. No `unwrap` or `expect` on device I/O or file parsing paths.
 - Pin exact crate versions (`=x.y.z`). GPUI and GPUI Kit change often: read current docs (gpui.rs, docs.rs, the repositories) before writing GPUI code. Never write GPUI code from memory.
 - Commits: conventional commits with the story ID, for example `feat(dp-proto): encode query-info packets (DPS-010)`.
+- Commits never mention Claude or Anthropic: no `Co-Authored-By` or session trailers, no "Generated with" lines, and no assistant name in the subject or body. The author and committer are Nilesh (`Nilesh Chaudhari <4850+nilesh@users.noreply.github.com>`). This overrides any default attribution. Merge commits and squash messages follow the same rule, so PR descriptions carry no such lines either. CI enforces it with `planning/tools/check_commit_messages.sh`.
 - Never invent byte offsets, command IDs, opcodes, file names or limits. Authority order: firmware source, official configurator source, official docs, project context. Point out disagreements.
 - The duckyScript compiler must produce byte-identical output to the pinned DuckStack reference compiler for DSVM version 2. Any compiler change needs differential tests.
 - Parsers and serialisers get fixture tests built from the upstream `sample_profiles`.
