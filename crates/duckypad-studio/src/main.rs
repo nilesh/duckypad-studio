@@ -17,6 +17,33 @@ use gpui_kit::*;
 
 use crate::studio::Studio;
 
+actions!(duckypad_studio, [Quit, CloseWindow]);
+
+/// The main window's view, for app-level actions (Quit).
+struct MainView(WindowHandle<gpui_kit::component::Root>, WeakEntity<Studio>);
+impl Global for MainView {}
+
+/// Runs the quit checks in the main window, then quits if they allow it.
+fn quit(cx: &mut App) {
+    let Some(MainView(window, studio)) = cx
+        .try_global::<MainView>()
+        .map(|m| MainView(m.0, m.1.clone()))
+    else {
+        cx.quit();
+        return;
+    };
+    let allowed = window
+        .update(cx, |_, window, cx| {
+            studio
+                .update(cx, |s, cx| s.request_quit(window, cx))
+                .unwrap_or(true)
+        })
+        .unwrap_or(true);
+    if allowed {
+        cx.quit();
+    }
+}
+
 fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -29,6 +56,24 @@ fn main() {
         .run(move |cx| {
             gpui_kit::init(cx);
             design::install_fonts(cx);
+            cx.bind_keys([
+                KeyBinding::new("cmd-q", Quit, None),
+                KeyBinding::new("cmd-w", CloseWindow, None),
+            ]);
+            cx.on_action(|_: &Quit, cx| quit(cx));
+            cx.on_action(|_: &CloseWindow, cx| quit(cx));
+            cx.set_menus([Menu {
+                name: "duckyPad Studio".into(),
+                items: vec![MenuItem::action("Quit duckyPad Studio", Quit)],
+                disabled: false,
+            }]);
+            // Closing the last window quits, as for a single-window utility.
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
             cx.activate(true);
             let bounds = Bounds::centered(None, size(px(1280.), px(900.)), cx);
             // The title bar is drawn by the app (TitleBar.dc.html); the
@@ -44,9 +89,25 @@ fn main() {
                 window_min_size: Some(size(px(1040.), px(760.))),
                 ..gpui_kit::component::TitleBar::window_options()
             };
-            gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| Studio::new(window, cx))
+            let opened = gpui_kit::open_window(options, cx, |window, cx| {
+                let studio = cx.new(|cx| Studio::new(window, cx));
+                let weak = studio.downgrade();
+                // The red close button: same checks as Quit.
+                window.on_window_should_close(cx, move |window, cx| {
+                    weak.update(cx, |s, cx| s.request_quit(window, cx))
+                        .unwrap_or(true)
+                });
+                studio
+            });
+            cx.spawn(async move |cx| {
+                if let Ok((handle, studio)) = opened.await {
+                    cx.update(|cx| {
+                        if let Some(root) = handle.downcast::<gpui_kit::component::Root>() {
+                            cx.set_global(MainView(root, studio.downgrade()));
+                        }
+                    });
+                }
             })
-            .detach_and_log_err(cx);
+            .detach();
         });
 }

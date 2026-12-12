@@ -84,6 +84,8 @@ pub struct Studio {
     /// Input Monitoring was denied (checked at start and on Retry, DPS-100).
     pub permission_denied: bool,
     poll_count: u32,
+    /// Set once quitting is confirmed, so the close handler lets it through.
+    quitting: bool,
     /// Backups of the device shown on the Backups screen.
     pub backups: Vec<Backup>,
     pub name_input: Entity<InputState>,
@@ -280,6 +282,7 @@ impl Studio {
             unfinished: None,
             permission_denied: dp_macos::input_monitoring() == dp_macos::Access::Denied,
             poll_count: 0,
+            quitting: false,
             backups: Vec::new(),
             name_input,
             key_color_input,
@@ -1090,6 +1093,57 @@ impl Studio {
             }
             Err(e) => Self::notify_error(window, cx, e.to_string()),
         }
+    }
+
+    // ---- quitting ----
+
+    /// Cmd+Q, the Quit menu item and the window's close button all come here.
+    /// Returns true when the app may close now.
+    pub fn request_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.quitting {
+            return true;
+        }
+        if self.busy.is_some() {
+            let saving = self.sheet.is_some() || self.unfinished.is_some();
+            window.open_alert_dialog(cx, move |alert, _, _| {
+                alert
+                    .title(if saving {
+                        "A save is running"
+                    } else {
+                        "duckyPad Studio is reading the duckyPad"
+                    })
+                    .description(
+                        "Wait for it to finish before quitting, so the duckyPad restarts with its keys working and the card is not left half written.",
+                    )
+            });
+            return false;
+        }
+        if self.ws.is_edited() {
+            let n = self.change_count();
+            let this = cx.entity().downgrade();
+            window.open_alert_dialog(cx, move |alert, _, _| {
+                let this = this.clone();
+                alert
+                    .confirm()
+                    .title("Quit without saving?")
+                    .description(format!(
+                        "{n} changed {} not saved to the duckyPad. They are lost if you quit.",
+                        if n == 1 { "file is" } else { "files are" }
+                    ))
+                    .ok_text("Quit without saving")
+                    .on_ok(move |_, _, cx| {
+                        this.update(cx, |s, cx| {
+                            s.quitting = true;
+                            cx.quit();
+                        })
+                        .ok();
+                        true
+                    })
+            });
+            return false;
+        }
+        self.quitting = true;
+        true
     }
 
     pub fn source_label(&self) -> Option<String> {

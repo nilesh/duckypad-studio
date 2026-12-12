@@ -53,7 +53,7 @@ pub const TOPICS: &[HelpTopic] = &[
     HelpTopic {
         id: "trouble",
         title: "Troubleshooting",
-        body: "Disconnected: check the USB cable and try another port. Hubs and adapters sometimes drop the duckyPad when it restarts.\n\nBusy: a script is running or the duckyPad menu is open. Wait for the script or leave the menu; the app retries on its own.\n\nRead-only: the firmware is outside 3.0.0 to 3.10.0. You can read and edit, but saving is turned off.\n\nA key does nothing after editing the card by hand: the duckyPad runs compiled .dsb files. Read the card in the app and save it so every script is compiled.",
+        body: "Disconnected: check the USB cable and try another port. Hubs and adapters sometimes drop the duckyPad when it restarts. While its settings menu is open (hold +), the duckyPad was seen to disappear from USB; leave the menu and it comes back.\n\nBusy: a script is running or the duckyPad menu is open. Wait for the script or leave the menu; the app retries on its own.\n\nRead-only: the firmware is outside 3.0.0 to 3.10.0. You can read and edit, but saving is turned off.\n\nA key does nothing after editing the card by hand: the duckyPad runs compiled .dsb files. Read the card in the app and save it so every script is compiled.",
     },
 ];
 
