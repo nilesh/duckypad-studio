@@ -148,8 +148,10 @@ fn busy_status(s: &Studio) -> Option<Div> {
 
 /// Over a loaded card while it is read again or a save resumes; the Save
 /// window shows its own progress.
+/// Read progress in a card over the window: on start (no card yet) and on
+/// later reads, so every read looks the same (Nilesh, 12 Dec 2026).
 fn busy_overlay(s: &Studio) -> Option<AnyElement> {
-    if !s.ws.is_loaded() || s.sheet.is_some() {
+    if s.sheet.is_some() {
         return None;
     }
     let status = busy_status(s)?;
@@ -221,7 +223,6 @@ fn empty_state(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                         .on_click(cx.listener(|s, _, window, cx| s.open_folder(window, cx))),
                 ),
         )
-        .children(busy_status(s).map(|el| el.mt(px(12.))))
         .when_some(
             s.read_error.clone().filter(|_| s.busy.is_none()),
             |el, e| {
