@@ -20,6 +20,17 @@ const MAX_READ_BYTES: usize = 4 * 1024 * 1024;
 /// Upper bound for walk steps (31 profiles x 34 files plus acks, with margin).
 const MAX_WALK_STEPS: usize = 100_000;
 
+/// Result of [`Session::goto_profile_name_once`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GotoOutcome {
+    /// The device switched (or was already on that profile).
+    Switched,
+    /// A script is running or a menu is open; try again later.
+    Busy,
+    /// No profile on the card has that name.
+    NotFound,
+}
+
 /// One file reported by the SD walk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WalkEntry {
@@ -176,6 +187,27 @@ impl Session {
     pub fn goto_profile_name(&mut self, name: &ProfileName) -> Result<(), DeviceError> {
         self.request_ok(&Request::GotoProfileByName(name.clone()))
             .map(drop)
+    }
+
+    /// One goto-by-name attempt with no BUSY loop, for the auto-switcher
+    /// (DPS-112): it schedules its own retries so a newer switch can replace
+    /// a waiting one. Firmware 3.0.4 `hid_task.c` replies `INVALID_ARG` when
+    /// no profile has the name (exact `strcmp`), and wakes a sleeping device.
+    pub fn goto_profile_name_once(
+        &mut self,
+        name: &ProfileName,
+    ) -> Result<GotoOutcome, DeviceError> {
+        let request = Request::GotoProfileByName(name.clone());
+        let reply = transact(self.transport.as_mut(), &request, self.timing.reply_timeout)?;
+        match reply.status() {
+            Status::Ok => Ok(GotoOutcome::Switched),
+            Status::Busy => Ok(GotoOutcome::Busy),
+            Status::InvalidArg => Ok(GotoOutcome::NotFound),
+            status => Err(DeviceError::Status {
+                command: request.command_id(),
+                status,
+            }),
+        }
     }
 
     pub fn next_profile(&mut self) -> Result<(), DeviceError> {
@@ -444,6 +476,27 @@ mod tests {
         assert_eq!(s.serial(), "78426107");
         assert!(!s.is_read_only());
         assert!(!s.in_file_access_mode());
+    }
+
+    #[test]
+    fn goto_once_reports_busy_and_unknown_names() {
+        let d = fake();
+        let (mut s, _) = connect(&d);
+        let media = ProfileName::new("Media").unwrap();
+        d.state().busy_for = 1;
+        assert_eq!(s.goto_profile_name_once(&media).unwrap(), GotoOutcome::Busy);
+        assert_eq!(d.state().current_profile, 1, "one attempt, no retry");
+        assert_eq!(
+            s.goto_profile_name_once(&media).unwrap(),
+            GotoOutcome::Switched
+        );
+        assert_eq!(d.state().current_profile, 2);
+        let wrong_case = ProfileName::new("media").unwrap();
+        assert_eq!(
+            s.goto_profile_name_once(&wrong_case).unwrap(),
+            GotoOutcome::NotFound
+        );
+        assert_eq!(d.state().current_profile, 2);
     }
 
     #[test]
