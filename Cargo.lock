@@ -1611,8 +1611,15 @@ dependencies = [
 name = "duckypad-studio"
 version = "0.1.0"
 dependencies = [
+ "dp-device",
+ "dp-model",
+ "dp-proto",
  "dp-script",
+ "dp-sync",
+ "dp-workspace",
  "gpui-kit",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

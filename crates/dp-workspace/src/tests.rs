@@ -353,3 +353,33 @@ fn save_refuses_changed_device() {
     .unwrap();
     assert!(matches!(out, dp_sync::SaveOutcome::Saved { .. }), "{out:?}");
 }
+
+#[test]
+fn rebase_keeps_edits() {
+    let mut w = loaded();
+    w.set_key_name(key(1), "Sieben").unwrap();
+    let mut newer = sample_card();
+    newer.set_file("/profile_Browser/key1.txt", b"ALT RIGHT\n".to_vec());
+    w.rebase(newer.clone(), Source::Folder(PathBuf::new()));
+    assert_eq!(w.base(), Some(&newer));
+    assert_eq!(
+        w.config().unwrap().key_name(key(1)).as_deref(),
+        Some("Sieben")
+    );
+    let changes = compare(w.base().unwrap(), w.card().unwrap());
+    assert!(changes.contains(&FileChange::Changed("/profile_Browser/key1.txt".into())));
+}
+
+#[test]
+fn add_keymap_writes_to_keymaps_folder() {
+    let mut w = loaded();
+    let (name, text) = KEYMAPS[0];
+    w.add_keymap(name, text).unwrap();
+    assert!(
+        w.card()
+            .unwrap()
+            .file(&format!("/keymaps/{name}"))
+            .is_some()
+    );
+    assert!(w.add_keymap("dpkm_Bad.txt", "not a keymap").is_err());
+}

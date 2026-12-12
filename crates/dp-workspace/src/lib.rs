@@ -9,6 +9,7 @@
 mod backups;
 mod diagnostics;
 mod help;
+mod keymaps;
 mod view;
 
 use std::collections::BTreeMap;
@@ -21,6 +22,7 @@ use dp_sync::{CompileProblem, Plan};
 pub use backups::{FileChange, compare};
 pub use diagnostics::{CODE_LIMIT, CompiledInfo, Diagnostic, diagnose};
 pub use help::{HelpTopic, TOPICS, search as search_help};
+pub use keymaps::{KEYMAPS, layout_name};
 pub use view::{KeyView, OLED_NAME_CHARS, shown_name};
 
 /// Profiles the 2020 firmware loads (numbers 1 to 31).
@@ -76,6 +78,13 @@ pub struct Loaded {
     card: Card,
     source: Source,
     diagnostics: BTreeMap<ScriptId, Diagnostic>,
+}
+
+impl Loaded {
+    /// False for a folder without `profile_info.txt` (not an SD card copy).
+    pub fn has_profiles(&self) -> bool {
+        self.card.profiles().is_ok_and(|p| !p.is_empty())
+    }
 }
 
 /// A script waiting for a background compile. Pass it to [`Job::run`] off
@@ -228,6 +237,14 @@ impl Workspace {
             }
             self.key = key.or(self.key);
         }
+    }
+
+    /// Replaces the card as read with a fresh read of the device and keeps the
+    /// edits. Used when a save stopped because the device changed: the next
+    /// review then shows what the edits would change on the current card.
+    pub fn rebase(&mut self, new_base: Card, source: Source) {
+        self.base = Some(new_base);
+        self.source = Some(source);
     }
 
     /// Loads `card` (for example a backup) as edits on top of the card as read.
