@@ -133,6 +133,8 @@ fn review(s: &Studio, sheet: &SaveSheet, cx: &mut Context<Studio>) -> Div {
                 .child(Icon::new(IconName::Check).size(px(18.)).text_color(c(GREEN_INK)))
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
                         .text_size(px(13.))
                         .line_height(px(19.))
                         .child("Backup first. Before writing, the app reads the card again and keeps a full copy. If the card changed since you read it, nothing is written and your edits are kept."),
