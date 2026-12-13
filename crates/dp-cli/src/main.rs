@@ -81,6 +81,54 @@ enum Command {
     },
     /// Finish a save that was interrupted (for example by unplugging).
     Resume,
+    /// Firmware: check files, list releases, find the bootloader, flash (E11).
+    Dfu {
+        #[command(subcommand)]
+        command: DfuCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum DfuCommand {
+    /// Check a firmware file (duckypad_v<version>.dfu) without flashing. Offline.
+    Inspect { file: PathBuf },
+    /// List the firmware releases on GitHub.
+    List,
+    /// List connected devices in DFU mode (STM32 bootloader, USB 0483:DF11).
+    Devices,
+    /// Flash a firmware file: back up the card, wait for DFU mode, ask you to
+    /// type the version, flash, and check the version after the restart.
+    Flash {
+        file: PathBuf,
+        /// Flash without a card backup (only when the duckyPad is already in DFU mode).
+        #[arg(long)]
+        no_backup: bool,
+        /// Seconds to wait for DFU mode.
+        #[arg(long, default_value_t = 120)]
+        wait: u64,
+    },
+}
+
+/// Finds and opens STM32 bootloaders; a simulator stands in for it in tests.
+trait DfuBackend {
+    /// Locations of the bootloaders connected now.
+    fn scan(&self) -> Result<Vec<String>, String>;
+    fn open(&self) -> Result<Box<dyn dp_dfu::transport::Transport + '_>, String>;
+}
+
+struct RealDfu;
+
+impl DfuBackend for RealDfu {
+    fn scan(&self) -> Result<Vec<String>, String> {
+        dp_dfu::detect::bootloaders()
+            .map(|v| v.into_iter().map(|b| b.location).collect())
+            .map_err(|e| e.to_string())
+    }
+    fn open(&self) -> Result<Box<dyn dp_dfu::transport::Transport + '_>, String> {
+        let info = dp_dfu::detect::single().map_err(|e| e.to_string())?;
+        let t = dp_dfu::transport::NusbTransport::open(&info, 0).map_err(|e| e.to_string())?;
+        Ok(Box::new(t))
+    }
 }
 
 fn main() -> ExitCode {
@@ -98,7 +146,14 @@ fn main() -> ExitCode {
     let stdin = std::io::stdin();
     let mut input = stdin.lock();
     let mut out = std::io::stdout();
-    match run(cli, connector(), Timing::default(), &mut out, &mut input) {
+    match run(
+        cli,
+        connector(),
+        Timing::default(),
+        &RealDfu,
+        &mut out,
+        &mut input,
+    ) {
         Ok(code) => code,
         Err(e) => {
             let _ = writeln!(std::io::stderr(), "error: {e}");
@@ -142,11 +197,65 @@ fn run(
     cli: Cli,
     connector: Box<dyn Connector>,
     timing: Timing,
+    dfu: &dyn DfuBackend,
     out: &mut dyn Write,
     input: &mut dyn BufRead,
 ) -> Res<ExitCode> {
     // Offline commands first: they never open the device.
     match &cli.command {
+        Command::Dfu {
+            command: DfuCommand::Inspect { file },
+        } => {
+            let bytes = std::fs::read(file)?;
+            let name = file.to_string_lossy();
+            return match dp_dfu::FirmwareImage::from_file(
+                &name,
+                &bytes,
+                &dp_device::SUPPORTED_FIRMWARE,
+            ) {
+                Ok(img) => {
+                    writeln!(out, "{}: firmware {}", img.name, img.version)?;
+                    writeln!(out, "  {}", img.summary())?;
+                    writeln!(
+                        out,
+                        "  {} bytes at {:#010X}, CRC {:#010X}",
+                        img.payload.len(),
+                        img.address,
+                        img.crc
+                    )?;
+                    Ok(ExitCode::SUCCESS)
+                }
+                Err(e) => {
+                    writeln!(out, "Not flashable: {e}")?;
+                    Ok(ExitCode::FAILURE)
+                }
+            };
+        }
+        Command::Dfu {
+            command: DfuCommand::List,
+        } => {
+            let releases = dp_dfu::catalogue::fetch_releases(&dp_dfu::fetch::Curl)?;
+            for r in &releases {
+                writeln!(out, "{}  {:>7} bytes  {}", r.version, r.size, r.name)?;
+            }
+            match dp_dfu::catalogue::latest(&releases) {
+                Some(r) => writeln!(out, "Latest: {}", r.version)?,
+                None => writeln!(out, "No firmware files found.")?,
+            }
+            return Ok(ExitCode::SUCCESS);
+        }
+        Command::Dfu {
+            command: DfuCommand::Devices,
+        } => {
+            let found = dfu.scan()?;
+            if found.is_empty() {
+                writeln!(out, "No device in DFU mode (USB 0483:DF11).")?;
+            }
+            for l in found {
+                writeln!(out, "STM32 bootloader at {l}")?;
+            }
+            return Ok(ExitCode::SUCCESS);
+        }
         Command::Diff { a, b } => {
             let plan = dp_sync::plan(&Card::from_dir(a)?, &Card::from_dir(b)?);
             print_plan(out, &plan)?;
@@ -223,6 +332,7 @@ fn run(
         _ => {}
     }
 
+    let poll_interval = timing.poll_interval;
     let handle = DeviceHandle::spawn(connector, timing);
     match cli.command {
         Command::Info => {
@@ -402,6 +512,26 @@ fn run(
                 )?;
             }
         }
+        Command::Dfu {
+            command:
+                DfuCommand::Flash {
+                    file,
+                    no_backup,
+                    wait,
+                },
+        } => {
+            return dfu_flash(
+                &handle,
+                cli.backups,
+                dfu,
+                &file,
+                no_backup,
+                std::time::Duration::from_secs(wait),
+                poll_interval,
+                out,
+                input,
+            );
+        }
         Command::Resume => {
             let store = store(cli.backups)?;
             let serial = handle.run(|s| Ok(s.serial()))?;
@@ -419,9 +549,173 @@ fn run(
             dp_sync::resume(&handle, &backup, journal, &mut |_| {})?;
             writeln!(out, "Saved and verified.")?;
         }
-        Command::Diff { .. } | Command::Validate { .. } | Command::Compile { .. } => {}
+        Command::Diff { .. }
+        | Command::Validate { .. }
+        | Command::Compile { .. }
+        | Command::Dfu { .. } => {}
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// `dp-cli dfu flash`: check the file, back up the card, wait for DFU mode,
+/// confirm by typing the version, flash, then check the version the duckyPad
+/// reports after restarting (DPS-132, DPS-133).
+#[allow(clippy::too_many_arguments)]
+fn dfu_flash(
+    handle: &DeviceHandle,
+    backups: Option<PathBuf>,
+    dfu: &dyn DfuBackend,
+    file: &std::path::Path,
+    no_backup: bool,
+    wait: std::time::Duration,
+    poll_interval: std::time::Duration,
+    out: &mut dyn Write,
+    input: &mut dyn BufRead,
+) -> Res<ExitCode> {
+    // Half the HID poll interval: 500 ms normally.
+    let poll = poll_interval / 2;
+    let bytes = std::fs::read(file)?;
+    let img = dp_dfu::FirmwareImage::from_file(
+        &file.to_string_lossy(),
+        &bytes,
+        &dp_device::SUPPORTED_FIRMWARE,
+    )?;
+    writeln!(
+        out,
+        "{}: firmware {} ({})",
+        img.name,
+        img.version,
+        img.summary()
+    )?;
+
+    // Back up the card while the duckyPad is still a keyboard.
+    let on_hid = handle.run(|s| s.refresh_info().cloned());
+    let serial = match on_hid {
+        Ok(info) => {
+            writeln!(
+                out,
+                "duckyPad {} runs firmware {}. Backing up its card…",
+                info.serial(),
+                info.firmware
+            )?;
+            let r = dp_sync::read_card(handle, &store(backups)?, "before-firmware", |_| {})?;
+            writeln!(out, "Backup: {}", r.backup.display())?;
+            Some(info.serial())
+        }
+        Err(_) if no_backup => {
+            writeln!(
+                out,
+                "No duckyPad on USB as a keyboard; flashing without a card backup (--no-backup)."
+            )?;
+            None
+        }
+        Err(_) => {
+            return Err("The duckyPad is not connected normally, so its card cannot be backed up first. Connect it normally and run this again, or pass --no-backup if it is already in DFU mode.".into());
+        }
+    };
+
+    writeln!(
+        out,
+        "Put the duckyPad in DFU mode: unplug it, hold the DFU button, plug it back in, then release the button. Waiting for the bootloader (USB 0483:DF11)…"
+    )?;
+    let start = std::time::Instant::now();
+    let location = loop {
+        let found = dfu.scan()?;
+        match found.len() {
+            1 => break found.into_iter().next().unwrap_or_default(),
+            0 => {}
+            n => {
+                return Err(format!(
+                    "{n} devices in DFU mode are connected. Unplug all but the duckyPad."
+                )
+                .into());
+            }
+        }
+        if start.elapsed() >= wait {
+            return Err("No duckyPad in DFU mode appeared. Nothing was written.".into());
+        }
+        std::thread::sleep(poll);
+    };
+
+    write!(
+        out,
+        "Flash firmware {} ({}) to the bootloader at {location}? Type {} to continue: ",
+        img.version,
+        img.summary(),
+        img.version
+    )?;
+    out.flush()?;
+    let mut line = String::new();
+    input.read_line(&mut line)?;
+    if line.trim() != img.version.to_string() {
+        writeln!(out, "Cancelled. Nothing was written.")?;
+        return Ok(ExitCode::from(2));
+    }
+
+    let transport = dfu.open()?;
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut last = 0usize;
+    let mut lines = Vec::new();
+    let result = dp_dfu::flash(&transport, &img, &cancel, &mut |p| match p {
+        dp_dfu::Progress::Erasing { done, total } if done == total => {
+            lines.push(format!("Erased {total} pages."));
+        }
+        dp_dfu::Progress::Writing { done, total } => {
+            let pct = done * 100 / total.max(1);
+            if pct >= last + 25 || done == total {
+                last = pct;
+                lines.push(format!("Written {pct}%"));
+            }
+        }
+        _ => {}
+    });
+    drop(transport);
+    for l in lines {
+        writeln!(out, "{l}")?;
+    }
+    match result {
+        Ok(dp_dfu::Outcome::Left) => writeln!(out, "Flashed. The duckyPad is restarting.")?,
+        Ok(dp_dfu::Outcome::StayedInBootloader) => writeln!(
+            out,
+            "Flashed. Press RESET on the board, or unplug the duckyPad and plug it back in."
+        )?,
+        Err(e) => {
+            writeln!(out, "Flash failed: {e}")?;
+            return Ok(ExitCode::FAILURE);
+        }
+    }
+
+    // Wait for the duckyPad to come back and report its version.
+    let Some(serial) = serial else {
+        return Ok(ExitCode::SUCCESS);
+    };
+    let start = std::time::Instant::now();
+    loop {
+        let seen = handle.run(|s| s.refresh_info().cloned()).ok();
+        match dp_dfu::post::verify(img.version, &serial, seen.as_ref()) {
+            dp_dfu::post::PostCheck::Ok => {
+                writeln!(out, "duckyPad {serial} runs firmware {}.", img.version)?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            dp_dfu::post::PostCheck::WrongVersion(v) => {
+                writeln!(
+                    out,
+                    "The duckyPad reports firmware {v}, not {}. Flash it again.",
+                    img.version
+                )?;
+                return Ok(ExitCode::FAILURE);
+            }
+            dp_dfu::post::PostCheck::Pending | dp_dfu::post::PostCheck::OtherDevice(_) => {}
+        }
+        if start.elapsed() >= dp_dfu::post::RECONNECT_WAIT {
+            writeln!(
+                out,
+                "The duckyPad has not reconnected. Press RESET on the board, or unplug it and plug it back in, then run dp-cli info."
+            )?;
+            return Ok(ExitCode::FAILURE);
+        }
+        std::thread::sleep(poll);
+    }
 }
 
 fn print_plan(out: &mut dyn Write, plan: &Plan) -> std::io::Result<()> {
@@ -467,17 +761,273 @@ mod tests {
         Cli::parse_from(std::iter::once("dp-cli").chain(args.iter().copied()))
     }
 
+    /// Simulated bootloaders: `count` of them on USB, all backed by `sim`.
+    struct SimDfu {
+        sim: dp_dfu::sim::SimBootloader,
+        count: usize,
+    }
+
+    impl DfuBackend for SimDfu {
+        fn scan(&self) -> Result<Vec<String>, String> {
+            Ok((0..self.count).map(|i| format!("sim-{i}")).collect())
+        }
+        fn open(&self) -> Result<Box<dyn dp_dfu::transport::Transport + '_>, String> {
+            Ok(Box::new(&self.sim))
+        }
+    }
+
+    fn no_dfu() -> SimDfu {
+        SimDfu {
+            sim: dp_dfu::sim::SimBootloader::new(),
+            count: 0,
+        }
+    }
+
     fn exec(d: &FakeDuckyPad, args: &[&str], input: &str) -> (Res<ExitCode>, String) {
+        exec_dfu(d, &no_dfu(), args, input)
+    }
+
+    fn exec_dfu(
+        d: &FakeDuckyPad,
+        dfu: &SimDfu,
+        args: &[&str],
+        input: &str,
+    ) -> (Res<ExitCode>, String) {
         let mut out = Vec::new();
         let mut inp = std::io::Cursor::new(input.as_bytes().to_vec());
         let r = run(
             cli(args),
             Box::new(FakeConnector::new(d.clone())),
             Timing::fast(),
+            dfu,
             &mut out,
             &mut inp,
         );
         (r, String::from_utf8(out).unwrap())
+    }
+
+    const FIRMWARE: &[u8] = include_bytes!("../../dp-dfu/tests/fixtures/duckypad_v3.0.4.dfu");
+
+    /// The real 3.0.4 file in a temp folder, and a backups folder.
+    fn firmware_file() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("duckypad_v3.0.4.dfu");
+        std::fs::write(&f, FIRMWARE).unwrap();
+        let b = tmp.path().join("backups");
+        (tmp, f, b)
+    }
+
+    fn payload() -> Vec<u8> {
+        dp_dfu::FirmwareImage::from_file(
+            "duckypad_v3.0.4.dfu",
+            FIRMWARE,
+            &dp_device::SUPPORTED_FIRMWARE,
+        )
+        .unwrap()
+        .payload
+    }
+
+    #[test]
+    fn dfu_inspect() {
+        let (_t, f, _) = firmware_file();
+        let d = device();
+        d.unplug();
+        let (r, out) = exec(&d, &["dfu", "inspect", f.to_str().unwrap()], "");
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
+        assert!(out.contains("firmware 3.0.4"), "{out}");
+        assert!(out.contains("62,797 bytes, DfuSe, CRC OK"), "{out}");
+        assert!(
+            out.contains("62488 bytes at 0x08000000, CRC 0xD5A5C9F0"),
+            "{out}"
+        );
+
+        let mut bad = FIRMWARE.to_vec();
+        bad[3000] ^= 1;
+        std::fs::write(&f, bad).unwrap();
+        let (r, out) = exec(&d, &["dfu", "inspect", f.to_str().unwrap()], "");
+        assert_eq!(r.unwrap(), ExitCode::FAILURE);
+        assert!(out.contains("Not flashable: The file is damaged"), "{out}");
+    }
+
+    #[test]
+    fn dfu_devices() {
+        let d = device();
+        let (r, out) = exec(&d, &["dfu", "devices"], "");
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS);
+        assert!(out.contains("No device in DFU mode"), "{out}");
+        let one = SimDfu {
+            count: 1,
+            ..no_dfu()
+        };
+        let (_, out) = exec_dfu(&d, &one, &["dfu", "devices"], "");
+        assert!(out.contains("STM32 bootloader at sim-0"), "{out}");
+    }
+
+    #[test]
+    fn dfu_flash_backs_up_confirms_flashes_and_checks_version() {
+        let (_t, f, b) = firmware_file();
+        let d = device();
+        let dfu = SimDfu {
+            count: 1,
+            ..no_dfu()
+        };
+        let (r, out) = exec_dfu(
+            &d,
+            &dfu,
+            &[
+                "--backups",
+                b.to_str().unwrap(),
+                "dfu",
+                "flash",
+                f.to_str().unwrap(),
+            ],
+            "3.0.4\n",
+        );
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS, "{out}");
+        assert!(out.contains("Backup: "), "{out}");
+        assert!(out.contains("Type 3.0.4 to continue"), "{out}");
+        assert!(out.contains("Written 100%"), "{out}");
+        assert!(
+            out.contains("Flashed. The duckyPad is restarting."),
+            "{out}"
+        );
+        assert!(out.contains("runs firmware 3.0.4"), "{out}");
+        let p = payload();
+        assert_eq!(dfu.sim.flash(0x0800_0000, p.len()), p);
+        // The backup is labelled for the firmware update.
+        let reasons: Vec<String> = BackupStore::new(&b)
+            .list("78426107")
+            .unwrap()
+            .into_iter()
+            .map(|b| b.manifest.reason)
+            .collect();
+        assert_eq!(reasons, vec!["before-firmware"]);
+    }
+
+    #[test]
+    fn dfu_flash_wrong_answer_cancels() {
+        let (_t, f, b) = firmware_file();
+        let d = device();
+        let dfu = SimDfu {
+            count: 1,
+            ..no_dfu()
+        };
+        for answer in ["y\n", "3.0.5\n", "\n", ""] {
+            let (r, out) = exec_dfu(
+                &d,
+                &dfu,
+                &[
+                    "--backups",
+                    b.to_str().unwrap(),
+                    "dfu",
+                    "flash",
+                    f.to_str().unwrap(),
+                ],
+                answer,
+            );
+            assert_eq!(r.unwrap(), ExitCode::from(2), "{answer:?}: {out}");
+            assert!(out.contains("Cancelled. Nothing was written."), "{out}");
+        }
+        assert!(
+            dfu.sim.requests().is_empty(),
+            "nothing sent to the bootloader"
+        );
+    }
+
+    #[test]
+    fn dfu_flash_needs_a_backup_or_no_backup() {
+        let (_t, f, b) = firmware_file();
+        let d = device();
+        d.unplug();
+        let dfu = SimDfu {
+            count: 1,
+            ..no_dfu()
+        };
+        let args = [
+            "--backups",
+            b.to_str().unwrap(),
+            "dfu",
+            "flash",
+            f.to_str().unwrap(),
+        ];
+        let (r, _) = exec_dfu(&d, &dfu, &args, "3.0.4\n");
+        assert!(r.unwrap_err().to_string().contains("cannot be backed up"));
+        assert!(dfu.sim.requests().is_empty());
+        let mut with = args.to_vec();
+        with.push("--no-backup");
+        let (r, out) = exec_dfu(&d, &dfu, &with, "3.0.4\n");
+        assert_eq!(r.unwrap(), ExitCode::SUCCESS, "{out}");
+        assert!(out.contains("without a card backup"), "{out}");
+        assert!(dfu.sim.left());
+    }
+
+    #[test]
+    fn dfu_flash_refuses_two_bootloaders_and_bad_files() {
+        let (_t, f, b) = firmware_file();
+        let d = device();
+        let two = SimDfu {
+            count: 2,
+            ..no_dfu()
+        };
+        let (r, _) = exec_dfu(
+            &d,
+            &two,
+            &[
+                "--backups",
+                b.to_str().unwrap(),
+                "dfu",
+                "flash",
+                f.to_str().unwrap(),
+            ],
+            "3.0.4\n",
+        );
+        assert!(r.unwrap_err().to_string().contains("2 devices in DFU mode"));
+        assert!(two.sim.requests().is_empty());
+
+        let wrong = f.with_file_name("duckypad_v9.0.0.dfu");
+        std::fs::write(&wrong, FIRMWARE).unwrap();
+        let one = SimDfu {
+            count: 1,
+            ..no_dfu()
+        };
+        let (r, _) = exec_dfu(
+            &d,
+            &one,
+            &["dfu", "flash", wrong.to_str().unwrap()],
+            "9.0.0\n",
+        );
+        assert!(r.unwrap_err().to_string().contains("outside the range"));
+        assert!(one.sim.requests().is_empty());
+    }
+
+    #[test]
+    fn dfu_flash_failure_is_reported() {
+        let (_t, f, b) = firmware_file();
+        let d = device();
+        let dfu = SimDfu {
+            sim: dp_dfu::sim::SimBootloader::new().with_faults(dp_dfu::sim::Faults {
+                disconnect_after_blocks: Some(3),
+                ..Default::default()
+            }),
+            count: 1,
+        };
+        let (r, out) = exec_dfu(
+            &d,
+            &dfu,
+            &[
+                "--backups",
+                b.to_str().unwrap(),
+                "dfu",
+                "flash",
+                f.to_str().unwrap(),
+            ],
+            "3.0.4\n",
+        );
+        assert_eq!(r.unwrap(), ExitCode::FAILURE);
+        assert!(
+            out.contains("Flash failed: The duckyPad disconnected after 6144 bytes"),
+            "{out}"
+        );
     }
 
     #[test]

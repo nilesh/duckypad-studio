@@ -118,3 +118,17 @@ Accepted divergences, never seen in real scripts: integer `/` folding with opera
 - Context: on 11 Dec Nilesh asked that the red button and Cmd+Q exit cleanly. With the auto-switcher, the app should keep switching after its window closes.
 - Decision: with auto-switch on, the red button closes the window and the app keeps running in the menu bar; Cmd+Q asks Keep Running or Quit (Escape cancels). With auto-switch off, both quit as before. Quit in the menu bar item's menu always quits without asking (DPS-120).
 - Consequences: the app needs a quit prompt window (artboard QuitPrompt) and must not quit when its last window closes while auto-switch is on.
+
+## DEC-017: Flash firmware in Rust with dfu-core and nusb, not dfu-util
+
+- Date: 2026-12-13. Status: accepted (Nilesh asked for dfu-util's function in the app and agreed the approach).
+- Context: the official macOS method runs `dfu-util --device ,0483:df11 -a 0 -D <file>.dfu`. Bundling dfu-util means shipping a GPL-2.0 binary and libusb inside the signed app and parsing its text output. dfu-core 0.11.1 implements the DFU and DfuSe download state machine but does not read `.dfu` files; dfu-nusb 0.2.0 wraps it for nusb but requires tokio and an async open.
+- Decision: a new UI-free crate `dp-dfu`. It parses DfuSe files itself (following dfu-util's `dfuse.c` and `dfu_file.c`), runs dfu-core's synchronous downloader over its own small nusb transport, and is tested against a simulated STM32 DfuSe bootloader with fault injection. Only files with one target (alt 0) and one element at 0x08000000 that fit the 64 KB flash are accepted. The flash ends with the zero-length download that makes DfuSe bootloaders leave; if the device stays in the bootloader, the app asks for RESET.
+- Consequences: no read-back verification (dfu-core has no upload); success is confirmed by the version the duckyPad reports after restarting. The first real flash is a hardware test with Nilesh present.
+
+## DEC-018: Fetch the firmware catalogue with the system curl
+
+- Date: 2026-12-13. Status: accepted.
+- Context: the catalogue needs two HTTPS requests (the GitHub contents listing and one download). Rust HTTP clients bring a TLS stack: ureq's default pulls in aws-lc-rs (CMake and a C build), and native-tls needs OpenSSL on the Linux CI.
+- Decision: `dp-dfu` runs `/usr/bin/curl` (always present on macOS; also on the CI runners) with a 20 s timeout, behind a `Fetch` trait so tests need no network. Downloads are checked against GitHub's size and git blob SHA-1, then the DfuSe CRC and image checks.
+- Consequences: no new TLS dependency. The system proxy and certificate settings apply as for any curl call.

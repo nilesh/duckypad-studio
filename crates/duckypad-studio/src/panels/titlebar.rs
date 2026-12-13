@@ -120,6 +120,15 @@ pub fn render(s: &Studio, cx: &mut Context<Studio>) -> impl IntoElement {
                         })
                         .child(
                             nav(
+                                "nav-firmware",
+                                "Firmware",
+                                "download",
+                                s.screen == Screen::Firmware,
+                            )
+                            .on_click(cx.listener(|s, _, _, cx| s.fw_open(cx))),
+                        )
+                        .child(
+                            nav(
                                 "nav-help",
                                 "Help",
                                 "circle-question-mark",

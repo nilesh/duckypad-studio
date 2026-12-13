@@ -5,6 +5,7 @@ pub mod autoswitch;
 pub mod backups;
 pub mod device;
 pub mod editor_card;
+pub mod firmware;
 pub mod help;
 pub mod key_settings;
 pub mod keypad;
@@ -40,31 +41,35 @@ impl Render for Studio {
         };
         window.set_window_title(&title);
 
-        let body: AnyElement =
-            if !self.ws.is_loaded() && !matches!(self.screen, Screen::Help | Screen::AutoSwitch) {
-                empty_state(self, cx).into_any_element()
-            } else {
-                match self.screen {
-                    Screen::Editor => div()
-                        .id("main-scroll")
-                        .size_full()
-                        .overflow_y_scroll()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .items_start()
-                                .gap(px(32.))
-                                .p(px(32.))
-                                .child(keypad::render(self, cx))
-                                .child(editor_card::render(self, cx)),
-                        )
-                        .into_any_element(),
-                    Screen::Device => padded(device::render(self, cx)),
-                    Screen::Help => padded(help::render(self, cx)),
-                    Screen::AutoSwitch => autoswitch::render(self, cx),
-                }
-            };
+        let body: AnyElement = if !self.ws.is_loaded()
+            && !matches!(
+                self.screen,
+                Screen::Help | Screen::AutoSwitch | Screen::Firmware
+            ) {
+            empty_state(self, cx).into_any_element()
+        } else {
+            match self.screen {
+                Screen::Editor => div()
+                    .id("main-scroll")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_start()
+                            .gap(px(32.))
+                            .p(px(32.))
+                            .child(keypad::render(self, cx))
+                            .child(editor_card::render(self, cx)),
+                    )
+                    .into_any_element(),
+                Screen::Device => padded(device::render(self, cx)),
+                Screen::Help => padded(help::render(self, cx)),
+                Screen::AutoSwitch => autoswitch::render(self, cx),
+                Screen::Firmware => firmware::render(self, cx),
+            }
+        };
 
         v_flex()
             .relative()

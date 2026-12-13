@@ -250,6 +250,12 @@ impl AutoSwitch {
         self.app_busy = busy;
     }
 
+    /// True while a read, save or firmware update holds the device.
+    #[cfg(test)]
+    pub fn is_app_busy(&self) -> bool {
+        self.app_busy
+    }
+
     /// Profiles from the last card read, for the already-on check and the editor.
     pub fn set_profiles(&mut self, profiles: Vec<(u32, String)>, cx: &mut Context<Self>) {
         if profiles != self.profiles {

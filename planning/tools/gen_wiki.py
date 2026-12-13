@@ -179,7 +179,30 @@ J["E10"] = dict(
   sw -->|profile name or Paused| item
   app --> login[SMAppService.mainApp]
   app --> dock[NSApplication activation policy]""")
-for e in ["E11", "E12"]:
+J["E11"] = dict(
+    who="Nilesh, with the duckyPad on his desk and the board's DFU and RESET buttons within reach.",
+    why="Firmware updates today mean a web page, Homebrew dfu-util and a terminal command. The app should check the file, back up the card, guide DFU mode, flash with progress and confirm the result.",
+    steps=["Open the Firmware tab. It shows the running version (3.0.4) and the latest on GitHub, with Re-flash… or Update to X….",
+           "Start the flow. The app downloads the file, checks its size and GitHub SHA, then its DfuSe structure, CRC, USB ID, address range and vector table.",
+           "The app reads and backs up the card, as before a save.",
+           "Unplug the duckyPad, hold DFU, plug in, release. The app waits for the bootloader (0483:DF11); the screen and lights stay off.",
+           "Confirm: version, file, size and bootloader are named. Press Flash. Erase and write progress follow; Cancel is gone from here on.",
+           "The duckyPad leaves DFU mode, or the app asks for RESET. It reconnects by serial and reports the new version.",
+           "After a version change, Recompile and save opens the normal Save review."],
+    touch=["Firmware tab and title bar tag", "Flow card with step bar", "Confirm dialog", "Board DFU and RESET buttons", "OLED and lights (off in DFU mode)",
+           "Pain point: entering DFU mode is manual on the 2020 model",
+           "Pain point: whether the bootloader restarts the firmware by itself is unverified; RESET is the fallback"],
+    flow="""flowchart LR
+  gh[(GitHub contents API)] -->|curl| cat[dp-dfu catalogue]
+  cat --> img[DfuSe parse + image checks]
+  file[Local .dfu] --> img
+  dev[dp-device] -->|read_card| bk[(Backup store)]
+  img --> fl[dp-dfu flash]
+  fl --> core[dfu-core state machine] --> tr[nusb transport] --> rom[(STM32 ROM bootloader 0483:DF11)]
+  rom -->|restart| pad[(duckyPad 0483:D11C)]
+  pad -->|query info: version| post[post-flash check]
+  post -->|version changed| save[dp-sync compile_card + Save review]""")
+for e in ["E12"]:
     J[e] = dict(who="Nilesh.", why="Later goal; journey detailed when the epic starts.", steps=["To be detailed when the epic starts."],
                 touch=["To be detailed."], flow="flowchart LR\n  later[To be detailed]")
 

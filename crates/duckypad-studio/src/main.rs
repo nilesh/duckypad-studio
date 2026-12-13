@@ -7,6 +7,7 @@ extern crate gpui_kit as gpui;
 
 mod autoswitch;
 mod design;
+mod firmware;
 mod highlight;
 mod menubar;
 mod panels;
