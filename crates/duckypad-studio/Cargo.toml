@@ -24,6 +24,7 @@ lsp-types.workspace = true
 chrono.workspace = true
 dp-autoswitch.workspace = true
 dp-device = { workspace = true, default-features = false, features = ["hid"] }
+dp-dfu.workspace = true
 dp-macos.workspace = true
 dp-model.workspace = true
 dp-proto = { workspace = true, optional = true }
@@ -40,6 +41,7 @@ tracing-subscriber.workspace = true
 dp-device = { workspace = true, default-features = false, features = ["fake"] }
 dp-proto = { workspace = true, features = ["fake"] }
 gpui-kit = { workspace = true, features = ["test-support"] }
+dp-dfu = { workspace = true, features = ["sim"] }
 tempfile.workspace = true
 
 [lints]

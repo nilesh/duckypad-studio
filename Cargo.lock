@@ -1781,6 +1781,7 @@ dependencies = [
  "chrono",
  "dp-autoswitch",
  "dp-device",
+ "dp-dfu",
  "dp-macos",
  "dp-model",
  "dp-proto",

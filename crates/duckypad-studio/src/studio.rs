@@ -84,6 +84,8 @@ pub enum Screen {
     Help,
     /// Auto-switch rules (DPS-113).
     AutoSwitch,
+    /// Firmware version and updates (DPS-134).
+    Firmware,
 }
 
 pub struct Studio {
@@ -154,10 +156,16 @@ pub struct Studio {
     /// Set while inputs are filled from the workspace, so their change events
     /// are not taken as edits.
     syncing: bool,
+    /// The Firmware screen and update flow (DPS-134).
+    pub fw: crate::firmware::FirmwareUi,
     compile_task: Task<()>,
     _poll: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
+
+/// Progress line and fraction shared with background work.
+pub(crate) type ProgressLine = Arc<Mutex<Option<String>>>;
+pub(crate) type ProgressFraction = Arc<Mutex<Option<f32>>>;
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -188,7 +196,7 @@ pub fn color_text(c: Rgb) -> String {
     format!("#{:02X}{:02X}{:02X}", c.0, c.1, c.2)
 }
 
-fn describe_dump(p: &DumpProgress) -> String {
+pub(crate) fn describe_dump(p: &DumpProgress) -> String {
     match p {
         DumpProgress::Walking => "Listing files on the SD card…".into(),
         DumpProgress::Have { path, .. } => format!("Read {path}"),
@@ -381,6 +389,7 @@ impl Studio {
             auto_name_input,
             auto_target_input,
             syncing: false,
+            fw: crate::firmware::FirmwareUi::new(Arc::new(crate::firmware::RealEnv)),
             compile_task: Task::ready(()),
             _poll: poll,
             _subscriptions: subs,
@@ -447,6 +456,7 @@ impl Studio {
                 None => self.color_target = None,
             }
         }
+        changed |= self.fw_poll(cx);
         self.feed_autoswitch(cx);
         if changed {
             cx.notify();
@@ -462,7 +472,8 @@ impl Studio {
         else {
             return;
         };
-        let busy = self.busy.is_some();
+        // A firmware update holds the device from the first step to the last.
+        let busy = self.busy.is_some() || self.fw.flow.is_running();
         let key = self.snapshot_at.clone();
         let profiles = if key != self.autoswitch_key {
             self.autoswitch_key = key;
@@ -501,6 +512,7 @@ impl Studio {
                 if self.ws.is_loaded()
                     || self.busy.is_some()
                     || self.sheet.is_some()
+                    || self.fw.flow.is_running()
                     || !self.status().can_use
                     || self.auto_read_for.as_deref() == Some(serial.as_str())
                 {
@@ -1069,11 +1081,26 @@ impl Studio {
         self.start_read(window, cx);
     }
 
-    fn start_read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.busy = Some("Reading the duckyPad. Its keys pause until it restarts.".into());
+    /// Marks a read as running, for the progress card.
+    pub(crate) fn set_busy(&mut self, message: &str) {
+        self.busy = Some(message.into());
         self.read_error = None;
         self.busy_fraction = None;
         *lock(&self.fraction) = None;
+    }
+
+    /// Where background work reports its progress line and fraction.
+    pub(crate) fn progress_slots(&self) -> (ProgressLine, ProgressFraction) {
+        (self.progress.clone(), self.fraction.clone())
+    }
+
+    /// Reads the card now, replacing what is loaded.
+    pub(crate) fn read_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.start_read(window, cx);
+    }
+
+    fn start_read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_busy("Reading the duckyPad. Its keys pause until it restarts.");
         cx.notify();
         let handle = self.handle.clone();
         let store = self.store.clone();
@@ -1104,6 +1131,9 @@ impl Studio {
                         s.screen = Screen::Editor;
                         s.refresh_backups();
                         s.sync_inputs(window, cx);
+                        if std::mem::take(&mut s.fw.recompile_after_read) {
+                            s.save(window, cx);
+                        }
                     }
                     Err(e) => {
                         if s.ws.is_loaded() {
