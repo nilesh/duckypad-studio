@@ -20,6 +20,7 @@ dp-sync = { path = "crates/dp-sync" }
 dp-workspace = { path = "crates/dp-workspace" }
 dp-macos = { path = "crates/dp-macos" }
 dp-autoswitch = { path = "crates/dp-autoswitch" }
+dp-dfu = { path = "crates/dp-dfu" }
 
 # External crates: exact versions only (see CLAUDE.md)
 thiserror = "=2.0.21"
@@ -47,6 +48,9 @@ objc2 = "=0.6.5"
 objc2-app-kit = { version = "=0.3.2", default-features = false }
 objc2-foundation = { version = "=0.3.2", default-features = false }
 block2 = "=0.6.2"
+dfu-core = { version = "=0.11.1", default-features = false, features = ["std"] }
+nusb = "=0.2.9"
+sha1 = "=0.11.0"
 # Start at login (DPS-122)
 objc2-service-management = { version = "=0.3.2", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 

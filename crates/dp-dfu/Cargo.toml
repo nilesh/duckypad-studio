@@ -1,0 +1,29 @@
+[package]
+name = "dp-dfu"
+description = "duckyPad Studio firmware updates: DfuSe file checks, firmware catalogue, DFU flashing over USB"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+# Simulated STM32 DfuSe bootloader, for tests in this crate and the app.
+sim = []
+
+[dependencies]
+dp-proto.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+dfu-core.workspace = true
+nusb.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
